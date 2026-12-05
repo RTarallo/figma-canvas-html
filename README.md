@@ -9,11 +9,11 @@ Tudo sai em um único arquivo `.html` autônomo, com grid pontilhado estilo Figm
 ## O que esta skill entrega
 
 - **Canvas interativo infinito:** arraste para qualquer direção, dê zoom suave (`Ctrl/Cmd + scroll` ou botões `−`/`+`/`Fit`/`Reset`) e navegue por âncoras entre seções.
-- **Vários Design Systems em `themes/`:**
+- **Design Systems variados e aleatórios em `themes/`** (sem vínculo com nenhuma marca; o agente prioriza o magenta ou sorteia entre os estilos):
   - `editorial-magenta` *(prioritário/default — claro vibrante em magenta e azul profundo)*
   - `warm-editorial` *(papel creme com coral e violeta)*
   - `violet-modern` *(roxo minimalista de alto contraste)*
-  - `deep-blue-amber` *(azul institucional e laranja âmbar)*
+  - `deep-blue-amber` *(azul profundo e laranja âmbar)*
   - `midnight-dark` *(dark mode técnico para infra e sistemas)*
   - `emerald-light` *(branco puro com esmeralda)*
 - **Zero dependências de runtime:** HTML + CSS + JS puros — abre direto no navegador via `file://` sem build, npm ou servidor.

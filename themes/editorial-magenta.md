@@ -1,6 +1,6 @@
 # Theme: Editorial Magenta (Prioritário / Default)
 
-Visual claro, vibrante e editorial com acento magenta e azul profundo (inspiração em portais financeiros modernos de consumo).
+Visual claro, vibrante e editorial com acento magenta e azul profundo.
 
 ## Tokens
 - **Fundo canvas:** `#FAF9FC` com grid pontilhado `#D9D2E9`
