@@ -60,3 +60,38 @@ Peça para o seu agente montar um diagrama, arquitetura ou fluxo visual invocand
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).
+
+---
+
+## Dica de evolução: como deixar o canvas editável (drag, resize e salvar estado)
+
+Se além de gerar o HTML via IA você quiser **arrastar blocos, redimensionar caixas, editar textos e manter tudo salvo na sessão**, a forma mais limpa é separar o **estado do layout** da renderização:
+
+### 1. Estrutura de dados sugerida (`canvas-state.json`)
+
+```json
+{
+  "viewport": { "zoom": 1, "panX": 0, "panY": 0 },
+  "nodes": [
+    {
+      "id": "node-1",
+      "x": 40,
+      "y": 120,
+      "w": 260,
+      "h": 160,
+      "title": "Entrada & Eventos",
+      "body": "App, STT e identidade",
+      "tone": "primary"
+    }
+  ],
+  "edges": [
+    { "from": "node-1", "to": "node-2", "label": "fluxo normal" }
+  ]
+}
+```
+
+### 2. Como funciona a edição e persistência
+
+1. **Arrastar & redimensionar:** ao soltar o mouse (`pointerup`) ou redimensionar (`ResizeObserver`), atualize `x`, `y`, `w`, `h` daquele `id` no objeto `state` e recalcule o caminho `<path d="...">` das `edges` ligadas a ele.
+2. **Persistir na sessão do navegador:** salve `localStorage.setItem("canvas_state", JSON.stringify(state))` a cada alteração (e restaure no `DOMContentLoaded`).
+3. **Persistir em arquivo / sincronizar com a IA:** adicione um botão **"Exportar JSON"** (para copiar ou baixar `canvas-state.json`) ou um micro-endpoint local (`POST /save-state`) — assim você ajusta o layout manualmente no navegador e a IA continua editando sem perder suas posições.
