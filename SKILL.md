@@ -208,6 +208,7 @@ window.addEventListener("mouseup", stopPan);
 window.addEventListener("blur", stopPan);
 
 window.addEventListener("wheel", (e) => {
+  if (isFixedMode) return;
   e.preventDefault();
   const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
   const dx = e.deltaX * mult;
@@ -225,3 +226,36 @@ window.addEventListener("wheel", (e) => {
   }
 }, { passive: false });
 ```
+
+## 5. Modo Solto (Canvas) vs Modo Fixo (Página)
+
+Por padrão, o artefato abre em **Modo Solto** (canvas infinito com pan e zoom). Adicione também um botão na `.figma-bar` (`<button id="modeBtn" onclick="toggleLayoutMode()">Fixo</button>`) para o usuário alternar para **Modo Fixo** (ou iniciar já em modo fixo caso peça um HTML que "roda na página"):
+
+```css
+body.fixed-mode {
+  overflow: auto;
+  height: auto;
+  background-position: 0 0 !important;
+  background-size: 20px 20px !important;
+}
+body.fixed-mode .canvas-stage {
+  transform: none !important;
+  margin: 0 auto;
+  cursor: default;
+  user-select: text;
+}
+```
+
+```js
+let isFixedMode = false;
+
+function toggleLayoutMode() {
+  isFixedMode = !isFixedMode;
+  document.body.classList.toggle("fixed-mode", isFixedMode);
+  const btn = document.getElementById("modeBtn");
+  if (btn) btn.textContent = isFixedMode ? "Solto" : "Fixo";
+  if (!isFixedMode) fitScreen();
+}
+```
+
+*(No `mousedown`, adicione `if (isFixedMode) return;` logo na primeira linha para não arrastar a tela no modo fixo.)*
