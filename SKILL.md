@@ -54,9 +54,10 @@ Envolva todo o conteúdo em `<div class="canvas-stage" id="canvasStage">...</div
 
 ```css
 .canvas-stage {
-  transform-origin: top center;
+  transform-origin: 0 0;
   will-change: transform;
   cursor: grab;
+  user-select: none;
 }
 .canvas-stage.panning { cursor: grabbing; }
 .figma-bar {
@@ -80,46 +81,111 @@ Envolva todo o conteúdo em `<div class="canvas-stage" id="canvasStage">...</div
 }
 ```
 
-### Script exato de Pan & Zoom (sensibilidade `0.0022`, sem arredondamento):
+### Script exato de Pan & Zoom (suave no mouse e no trackpad, zoom no cursor):
+
+> **Por que funciona bem no mouse:** mice tradicionais disparam eventos `wheel` em degraus discretos (`±100px`), ao contrário do trackpad do Mac. O loop abaixo usa **amortecimento exponencial independente de FPS** (`target*` → estado atual), **zoom ancorado no cursor**, **`Shift + Scroll` para pan horizontal** e normalização de `deltaMode`.
 
 ```js
-let zoom = 1, panX = 0, panY = 0, isPanning = false, startX = 0, startY = 0, rafId = null;
-const stage = document.getElementById("canvasStage");
+let zoom = 1, panX = 0, panY = 0;
+let targetZoom = 1, targetPanX = 0, targetPanY = 0;
+let isPanning = false, startX = 0, startY = 0;
+let animId = null, lastTime = 0;
 
-function applyTransform() {
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(() => {
-    stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
-    document.getElementById("zoomLabel").textContent = `${Math.round(zoom * 100)}%`;
-  });
+const stage = document.getElementById("canvasStage");
+const zoomLabel = document.getElementById("zoomLabel");
+
+function clampZoom(z) {
+  return Math.min(2.5, Math.max(0.35, z));
+}
+
+function renderTransform() {
+  stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+  document.body.style.backgroundPosition = `${panX}px ${panY}px`;
+  const grid = Math.max(10, 20 * zoom);
+  document.body.style.backgroundSize = `${grid}px ${grid}px`;
+  if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+}
+
+function startAnimation() {
+  if (animId) return;
+  lastTime = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const ease = 1 - Math.exp(-18 * dt);
+
+    panX += (targetPanX - panX) * ease;
+    panY += (targetPanY - panY) * ease;
+    zoom += (targetZoom - zoom) * ease;
+
+    const settled =
+      Math.abs(targetPanX - panX) < 0.05 &&
+      Math.abs(targetPanY - panY) < 0.05 &&
+      Math.abs(targetZoom - zoom) < 0.0005;
+
+    if (settled) {
+      panX = targetPanX;
+      panY = targetPanY;
+      zoom = targetZoom;
+      renderTransform();
+      animId = null;
+      return;
+    }
+
+    renderTransform();
+    animId = requestAnimationFrame(tick);
+  };
+  animId = requestAnimationFrame(tick);
+}
+
+function zoomAt(nextZoom, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
+  const clamped = clampZoom(nextZoom);
+  const ratio = clamped / targetZoom;
+  targetPanX = clientX - (clientX - targetPanX) * ratio;
+  targetPanY = clientY - (clientY - targetPanY) * ratio;
+  targetZoom = clamped;
+  startAnimation();
 }
 
 function setZoom(next) {
-  zoom = Math.min(2.5, Math.max(0.35, next));
-  applyTransform();
+  zoomAt(next);
 }
 
 function resetCanvas() {
-  zoom = 1; panX = 0; panY = 0;
-  applyTransform();
+  targetZoom = 1;
+  targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
+  targetPanY = 0;
+  startAnimation();
 }
 
-function fitScreen(canvasWidth = 1600) {
-  const ratio = Math.min(1, (window.innerWidth - 40) / canvasWidth);
-  zoom = Math.max(0.35, ratio); panX = 0; panY = 0;
-  applyTransform();
+function fitScreen(canvasWidth = 1440) {
+  const ratio = Math.min(1, (window.innerWidth - 48) / canvasWidth);
+  targetZoom = Math.max(0.35, ratio);
+  targetPanX = (window.innerWidth - canvasWidth * targetZoom) / 2;
+  targetPanY = 16;
+  startAnimation();
 }
 
 function jumpTo(id) {
   const el = document.getElementById(id);
   if (!el) return;
-  zoom = 1; panX = 0;
-  panY = Math.min(0, -(el.offsetTop - 28));
-  applyTransform();
+  targetZoom = 1;
+  targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
+  targetPanY = Math.min(0, -(el.offsetTop - 28));
+  startAnimation();
 }
 
 window.addEventListener("mousedown", (e) => {
-  if (e.target.closest("button, a, input")) return;
+  if (e.button !== 0 && e.button !== 1) return;
+  if (e.button === 1) e.preventDefault();
+  if (e.button === 0 && e.target.closest("button, a, input, textarea, select")) return;
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+  targetPanX = panX;
+  targetPanY = panY;
+  targetZoom = zoom;
   isPanning = true;
   startX = e.clientX - panX;
   startY = e.clientY - panY;
@@ -128,25 +194,34 @@ window.addEventListener("mousedown", (e) => {
 
 window.addEventListener("mousemove", (e) => {
   if (!isPanning) return;
-  panX = e.clientX - startX;
-  panY = e.clientY - startY;
-  applyTransform();
+  targetPanX = panX = e.clientX - startX;
+  targetPanY = panY = e.clientY - startY;
+  renderTransform();
 });
 
-window.addEventListener("mouseup", () => {
+function stopPan() {
+  if (!isPanning) return;
   isPanning = false;
   stage.classList.remove("panning");
-});
+}
+window.addEventListener("mouseup", stopPan);
+window.addEventListener("blur", stopPan);
 
 window.addEventListener("wheel", (e) => {
   e.preventDefault();
+  const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+  const dx = e.deltaX * mult;
+  const dy = e.deltaY * mult;
+
   if (e.ctrlKey || e.metaKey) {
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    setZoom(zoom * Math.exp(-dy * 0.0022));
+    zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
+  } else if (e.shiftKey && dx === 0) {
+    targetPanX -= dy;
+    startAnimation();
   } else {
-    panX -= e.deltaX;
-    panY -= e.deltaY;
-    applyTransform();
+    targetPanX -= dx;
+    targetPanY -= dy;
+    startAnimation();
   }
 }, { passive: false });
 ```
