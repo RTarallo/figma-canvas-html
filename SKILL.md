@@ -5,7 +5,11 @@ description: Gera artefatos HTML interativos no formato de canvas estilo Figma (
 
 # Figma Canvas HTML
 
-Use este padrão sempre que criar um artefato HTML visual e interativo (arquiteturas, fluxos, blueprints, mapas de sistema ou mockups) em um único arquivo `.html` 100% offline/portável.
+Use este padrão sempre que criar um artefato HTML visual e interativo (arquiteturas, fluxos, blueprints, mapas de sistema ou mockups) em um único arquivo `.html` 100% offline/portável (`file://`).
+
+> **Template de referência completo:** consulte `examples/blueprint-produto-prototipo.html` sempre que precisar ver a implementação integral deste modelo em ação.
+
+---
 
 ## 1. Escolha do Design System (`themes/`)
 
@@ -22,82 +26,138 @@ Antes de gerar o HTML, leia e aplique um dos temas da pasta `themes/` desta skil
 1. Se o usuário pedir um estilo ou cor (ex: *"dark"*, *"roxo"*, *"azul"*, *"rosa/magenta"*, *"branco"*), leia e use o tema correspondente de `themes/`.
 2. Se o usuário **não especificar** um estilo: **priorize `themes/editorial-magenta.md`** (~40% das vezes) ou **varie sorteando aleatoriamente** entre os outros temas de `themes/` para evitar que todo diagrama saia idêntico.
 
-## 2. Estrutura & CSS Base
+---
+
+## 2. Os 5 Pilares Estruturais (Padrão Obrigatório)
+
+Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>` soltos. Siga estas 5 regras estruturais:
+
+1. **Setas dentro do próprio CSS Grid (`.conn`) — PROIBIDO `<svg position: absolute>` com coordenadas fixas:**
+   - Em vez de sobrepor um `<svg>` gigante com `x1/y1` fixos que desalinha quando o texto quebra linha, intercale os blocos com colunas conectoras dedicadas (`grid-template-columns: 1fr 36px 1fr 36px 1fr...`) contendo `.conn` com `<svg viewBox="0 0 36 14">` centralizado via Flexbox.
+2. **Matriz única de Service Blueprint (`.bp`) em vez de caixas soltas:**
+   - Estruture jornadas de negócio/produto como uma matriz alinhada horizontal e verticalmente com 4 raias separadas por `.bp-divider` (**`LINHA DE VISIBILIDADE`**):
+     - `Etapa` (cabeçalho numerado `1`, `2`, `3`...)
+     - `Cliente vê` (mini-mockups `.mini` da interface real)
+     - `Sistema faz` (regra técnica nos bastidores com `.bp-sys`)
+     - `Garantia` (qual risco de negócio/segurança aquela etapa elimina com `.bp-guard`)
+   - Complemente com faixa de desvio/erro (`.branch`) e cards de economia/isolamento (`.backstage`).
+3. **Contraste claro entre Documento (tema do canvas) e Produto (`--ui-*`):**
+   - O canvas e os diagramas seguem os tokens do tema escolhido em `themes/`.
+   - Tudo o que representa uma **tela real do software** (`.mini`, `.device`, `.proto-device`) usa tokens próprios de UI (`--ui-bg`, `--ui-elev`, `--ui-surf`, `--ui-green`) dentro de moldura física (`border: 6px solid #1F232B`), separando instantaneamente arquitetura de interface.
+4. **Anatomia visual específica para cada domínio:**
+   - **Hero editorial (`.hero`):** filete superior em gradiente (`::before`), eyebrow com dot, `h1` (`40px`, `letter-spacing: -0.035em`) com tese de valor em 1 frase destacando a palavra-chave em `<em>`, CTAs à direita (`.btn-cta` + `.btn-link`), 3–5 KPIs (`tabular-nums`) e índice numerado (`01`, `02`, ...) com `jumpTo(id)`.
+   - **Cabeçalho de seção padronizado (`.sec-head`):** número monoespaçado (`01 — TÍTULO`), título `h2`, 1 frase explicativa e tags laterais alinhadas à direita (`.sec-aside`).
+   - **Wireflow de aparelhos (`.device` + `.hot`):** topbar com semáforo + marca, corpo flexível, rodapé e hotspots clicáveis `.hot` que acendem contorno na cor primária no hover (`::after`).
+   - **Máquina de estados (`.sm` + `.state`):** filete superior colorido (`--c`), nome monoespaçado (`.state-name`), pílula de endpoint na base (`.ep`), queda vertical tracejada para estado de rejeição/erro (`.reject-drop`) e faixa pontilhada de transação atômica (`.tx-band`).
+   - **Regras críticas & provas (`.rules` + `.rule-kv` + `.test-pass`):** o que exige + implementação concreta + selo do teste que comprova.
+   - **Diagrama ER de banco de dados (`.er` + `.tbl`):** cabeçalho `.tbl-h` e linhas `.tbl-r` monoespaçadas com badges tipados `.k.pk`, `.k.fk`, `.k.uq`, `.k.ck`.
+   - **Roadmap modular (`.roadmap` + `.mod`):** card escuro sólido `.mod.core` destacando o núcleo entregue contra os cards claros dos módulos opcionais.
+5. **Protótipo navegável com estado vivo (`.proto`):**
+   - Os elementos `.hot` das telas no canvas e o botão `▶ Protótipo` da `.figma-bar` abrem um player modal centralizado (`.proto`, fechável com `Esc` ou clique fora) com funções de tela (`SCREENS`), variáveis reais de estado (ex.: saldo, idempotência, `contenteditable="true"`) e barra de etapas (`.proto-steps`).
+
+---
+
+## 3. CSS Base dos Componentes
+
+Aplique os tokens do tema escolhido em `:root` e utilize esta estrutura base para o canvas e os blocos:
 
 ```css
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: var(--font-main, "Funnel Display", system-ui, -apple-system, sans-serif);
-  background-color: var(--bg-canvas);
-  background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
+  font-family: var(--font);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px);
   background-size: 20px 20px;
-  color: var(--text-primary);
+  color: var(--ink);
   overflow: hidden;
   height: 100vh;
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
-```
+body.fixed-mode { overflow: auto; height: auto; background-position: 0 0 !important; background-size: 20px 20px !important; }
+body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; cursor: default; user-select: text; }
 
-## 3. Regras Visuais (Acabamento Editorial)
-
-- **Cards limpos, sem fundos coloridos pesados:** prefira superfície sólida do tema (`#FFFFFF` no light, `#111827` no dark), `border: 1px solid var(--border)`, `border-radius: 16px`, sombra suave e apenas um **filete colorido** (`border-top: 3px solid ...` ou `border-left: 6px solid ...`) para indicar categoria.
-- **Contorno de diagrama (`.diagram-frame`):** envolva o diagrama principal com `border: 1.5px solid ...`, `border-radius: 24px` e fundo translúcido para o grid pontilhado aparecer por trás.
-- **Ícones de software (nunca emojis):** use SVGs inline limpos (estilo Lucide, `stroke-width="2"`, `15px`) nas cores semânticas dos blocos em vez de emojis.
-- **Header editorial + KPIs + Pílulas de navegação (`.hero`):** no topo do canvas, inclua um hero card com faixa superior em gradiente, eyebrow tag com dot, título destacando o ganho principal com `<em>` na cor primária (`letter-spacing: -0.035em`), subtítulo lead, CTAs à direita (ex.: botão primário para protótipo navegável e botão secundário), 3–5 KPIs (`font-variant-numeric: tabular-nums`) e índice numerado (`01`, `02`, ...) com botões `jumpTo(id)`.
-- **Cabeçalhos de seção padronizados (`.sec-head`):** cada seção começa com número monoespaçado (`01 — TÍTULO`), título `h2`, resumo de 1 linha e tags laterais alinhadas à direita.
-- **Conectores robustos em Grid (`.conn`):** para setas entre colunas de fluxos, prefira colunas dedicadas de `28px`–`40px` no próprio CSS Grid com `<svg viewBox="0 0 28 14">` inline em vez de `<svg>` absolutos sobrepostos — assim as setas nunca desalinham com o conteúdo.
-- **Mockups de App / Wireflows (`.device`):** moldura realista (`border-radius: 22px`, `border: 6px solid #1F232B`, topbar com luzes + marca, corpo flexível e footer) para nenhuma mensagem ou botão cortar. Use `.hot` em elementos clicáveis para destacar com contorno na cor primária no hover.
-
-## 4. Canvas Interativo (Pan, Zoom, Fit & Jump)
-
-Envolva todo o conteúdo em `<div class="canvas-stage" id="canvasStage">...</div>` e adicione a barra flutuante `.figma-bar` (`Fit`, `−`, `%`, `+`, `Reset`):
-
-```css
 .canvas-stage {
+  position: relative;
+  width: 1440px;
+  padding: 40px 48px 140px;
   transform-origin: 0 0;
   will-change: transform;
   cursor: grab;
   user-select: none;
 }
 .canvas-stage.panning { cursor: grabbing; }
+
+/* Hero, Cabeçalho de Seção, Frame e Conectores */
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 36px 40px 32px; box-shadow: var(--shadow-md); position: relative; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--pink) 0%, var(--indigo) 55%, var(--green) 100%); }
+.section { margin-top: 64px; }
+.sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.sec-num { font: 800 13px var(--mono); color: var(--pink); letter-spacing: 0.04em; }
+.frame { background: rgba(255, 255, 255, 0.7); border: 1.5px solid var(--line-strong); border-radius: 24px; padding: 28px; backdrop-filter: blur(2px); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-sm); }
+.conn { display: flex; align-items: center; justify-content: center; color: var(--line-strong); }
+.conn svg { width: 100%; height: 14px; overflow: visible; }
+.conn.pink { color: var(--pink); }
+.conn.green { color: var(--green); }
+
+/* Service Blueprint (.bp) */
+.bp { display: grid; grid-template-columns: 148px 1fr 28px 1fr 28px 1fr 28px 1fr; }
+.bp-divider { grid-column: 1 / -1; height: 0; margin: 4px 0; border-top: 1.5px dashed var(--line-strong); position: relative; }
+.bp-divider span { position: absolute; right: 0; top: -10px; background: var(--bg); padding: 0 8px; font: 700 10px var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.mini { background: var(--ui-bg); color: var(--ui-ink); border-radius: 14px; padding: 12px; font-size: 12px; box-shadow: 0 10px 24px rgba(13, 15, 18, 0.18); min-height: 112px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Wireflow (.device + .hot) */
+.screens { display: grid; grid-template-columns: 1fr 36px 1fr 36px 1fr 36px 1fr; align-items: start; }
+.device { background: var(--ui-bg); color: var(--ui-ink); border-radius: 22px; overflow: hidden; border: 6px solid #1F232B; box-shadow: 0 20px 44px rgba(13, 15, 18, 0.22); height: 470px; display: flex; flex-direction: column; }
+.hot { cursor: pointer; transition: transform .12s ease, filter .12s ease; position: relative; }
+.hot:hover { transform: translateY(-1px); filter: brightness(1.12); }
+.hot::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 1.5px solid rgba(230, 56, 136, 0); transition: border-color .15s; pointer-events: none; }
+.hot:hover::after { border-color: rgba(230, 56, 136, .85); }
+
+/* Máquina de Estados (.sm), Regras (.rules), Dados (.er/.tbl) e Roadmap (.roadmap) */
+.sm, .sm-under { display: grid; grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr 40px 1fr; align-items: stretch; }
+.state { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; position: relative; display: flex; flex-direction: column; gap: 8px; }
+.state::before { content: ""; position: absolute; left: 16px; right: 16px; top: -1px; height: 3px; border-radius: 0 0 3px 3px; background: var(--c, var(--ink)); }
+.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.er { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.tbl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.roadmap { display: grid; grid-template-columns: 1.25fr repeat(5, 1fr); gap: 14px; align-items: stretch; }
+.mod.core { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* Barra Flutuante & Modal Protótipo */
 .figma-bar {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--bar-bg, rgba(16, 24, 40, 0.92));
-  backdrop-filter: blur(10px);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
-  padding: 6px 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.25);
-  z-index: 100;
-  font-size: 12px;
-  font-weight: 600;
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  background: var(--bar-bg, rgba(29, 27, 75, 0.94)); backdrop-filter: blur(10px);
+  color: #fff; border: 1px solid rgba(255,255,255,.12); border-radius: 999px;
+  padding: 6px 8px; display: flex; align-items: center; gap: 4px;
+  box-shadow: 0 12px 28px rgba(29, 27, 75, .3); z-index: 100; font-size: 12px; font-weight: 600;
 }
+.proto { position: fixed; inset: 0; z-index: 300; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 16, 46, .62); backdrop-filter: blur(10px); }
+.proto.open { display: flex; }
 ```
 
-### Script exato de Pan & Zoom (suave no mouse e no trackpad, zoom no cursor):
+*(Para o CSS completo de ícones, animações de voz `@keyframes pulse/wave`, badges `PK/FK/UQ/CHECK` e tabelas `.tbl-r`, copie diretamente de `examples/blueprint-produto-prototipo.html`.)*
 
-> **Por que funciona bem no mouse:** mice tradicionais disparam eventos `wheel` em degraus discretos (`±100px`), ao contrário do trackpad do Mac. O loop abaixo usa **amortecimento exponencial independente de FPS** (`target*` → estado atual), **zoom ancorado no cursor**, **`Shift + Scroll` para pan horizontal** e normalização de `deltaMode`.
+---
+
+## 4. Script Completo: Pan, Zoom, Modo Fixo/Solto e Protótipo Navegável
+
+Use exatamente este loop com amortecimento exponencial independente de FPS (otimizado para mouse e trackpad), trava do canvas enquanto o modal `.proto` estiver aberto e `jumpTo()` proporcional ao `targetZoom`:
 
 ```js
 let zoom = 1, panX = 0, panY = 0;
 let targetZoom = 1, targetPanX = 0, targetPanY = 0;
 let isPanning = false, startX = 0, startY = 0;
 let animId = null, lastTime = 0;
+let isFixedMode = false;
 
 const stage = document.getElementById("canvasStage");
 const zoomLabel = document.getElementById("zoomLabel");
+const protoEl = document.getElementById("proto");
 
-function clampZoom(z) {
-  return Math.min(2.5, Math.max(0.35, z));
-}
+function clampZoom(z) { return Math.min(2.5, Math.max(0.35, z)); }
 
 function renderTransform() {
   stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
@@ -114,25 +174,17 @@ function startAnimation() {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     const ease = 1 - Math.exp(-18 * dt);
-
     panX += (targetPanX - panX) * ease;
     panY += (targetPanY - panY) * ease;
     zoom += (targetZoom - zoom) * ease;
-
     const settled =
       Math.abs(targetPanX - panX) < 0.05 &&
       Math.abs(targetPanY - panY) < 0.05 &&
       Math.abs(targetZoom - zoom) < 0.0005;
-
     if (settled) {
-      panX = targetPanX;
-      panY = targetPanY;
-      zoom = targetZoom;
-      renderTransform();
-      animId = null;
-      return;
+      panX = targetPanX; panY = targetPanY; zoom = targetZoom;
+      renderTransform(); animId = null; return;
     }
-
     renderTransform();
     animId = requestAnimationFrame(tick);
   };
@@ -147,10 +199,7 @@ function zoomAt(nextZoom, clientX = window.innerWidth / 2, clientY = window.inne
   targetZoom = clamped;
   startAnimation();
 }
-
-function setZoom(next) {
-  zoomAt(next);
-}
+function setZoom(next) { zoomAt(next); }
 
 function resetCanvas() {
   targetZoom = 1;
@@ -170,85 +219,12 @@ function fitScreen(canvasWidth = 1440) {
 function jumpTo(id) {
   const el = document.getElementById(id);
   if (!el) return;
-  targetZoom = 1;
-  targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
-  targetPanY = Math.min(0, -(el.offsetTop - 28));
+  if (isFixedMode) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const z = targetZoom;
+  targetPanX = (window.innerWidth - stage.offsetWidth * z) / 2;
+  targetPanY = -(el.offsetTop - 24) * z;
   startAnimation();
 }
-
-window.addEventListener("mousedown", (e) => {
-  if (e.button !== 0 && e.button !== 1) return;
-  if (e.button === 1) e.preventDefault();
-  if (e.button === 0 && e.target.closest("button, a, input, textarea, select")) return;
-  if (animId) {
-    cancelAnimationFrame(animId);
-    animId = null;
-  }
-  targetPanX = panX;
-  targetPanY = panY;
-  targetZoom = zoom;
-  isPanning = true;
-  startX = e.clientX - panX;
-  startY = e.clientY - panY;
-  stage.classList.add("panning");
-});
-
-window.addEventListener("mousemove", (e) => {
-  if (!isPanning) return;
-  targetPanX = panX = e.clientX - startX;
-  targetPanY = panY = e.clientY - startY;
-  renderTransform();
-});
-
-function stopPan() {
-  if (!isPanning) return;
-  isPanning = false;
-  stage.classList.remove("panning");
-}
-window.addEventListener("mouseup", stopPan);
-window.addEventListener("blur", stopPan);
-
-window.addEventListener("wheel", (e) => {
-  if (isFixedMode) return;
-  e.preventDefault();
-  const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-  const dx = e.deltaX * mult;
-  const dy = e.deltaY * mult;
-
-  if (e.ctrlKey || e.metaKey) {
-    zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
-  } else if (e.shiftKey && dx === 0) {
-    targetPanX -= dy;
-    startAnimation();
-  } else {
-    targetPanX -= dx;
-    targetPanY -= dy;
-    startAnimation();
-  }
-}, { passive: false });
-```
-
-## 5. Modo Solto (Canvas) vs Modo Fixo (Página)
-
-Por padrão, o artefato abre em **Modo Solto** (canvas infinito com pan e zoom). Adicione também um botão na `.figma-bar` (`<button id="modeBtn" onclick="toggleLayoutMode()">Fixo</button>`) para o usuário alternar para **Modo Fixo** (ou iniciar já em modo fixo caso peça um HTML que "roda na página"):
-
-```css
-body.fixed-mode {
-  overflow: auto;
-  height: auto;
-  background-position: 0 0 !important;
-  background-size: 20px 20px !important;
-}
-body.fixed-mode .canvas-stage {
-  transform: none !important;
-  margin: 0 auto;
-  cursor: default;
-  user-select: text;
-}
-```
-
-```js
-let isFixedMode = false;
 
 function toggleLayoutMode() {
   isFixedMode = !isFixedMode;
@@ -257,17 +233,60 @@ function toggleLayoutMode() {
   if (btn) btn.textContent = isFixedMode ? "Solto" : "Fixo";
   if (!isFixedMode) fitScreen();
 }
+
+window.addEventListener("mousedown", (e) => {
+  if (isFixedMode || (protoEl && protoEl.classList.contains("open"))) return;
+  if (e.button !== 0 && e.button !== 1) return;
+  if (e.button === 1) e.preventDefault();
+  if (e.button === 0 && e.target.closest("button, a, input, textarea, select, .hot")) return;
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  targetPanX = panX; targetPanY = panY; targetZoom = zoom;
+  isPanning = true;
+  startX = e.clientX - panX;
+  startY = e.clientY - panY;
+  stage.classList.add("panning");
+});
+window.addEventListener("mousemove", (e) => {
+  if (!isPanning) return;
+  targetPanX = panX = e.clientX - startX;
+  targetPanY = panY = e.clientY - startY;
+  renderTransform();
+});
+function stopPan() { if (!isPanning) return; isPanning = false; stage.classList.remove("panning"); }
+window.addEventListener("mouseup", stopPan);
+window.addEventListener("blur", stopPan);
+
+window.addEventListener("wheel", (e) => {
+  if (isFixedMode || (protoEl && protoEl.classList.contains("open"))) return;
+  e.preventDefault();
+  const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+  const dx = e.deltaX * mult;
+  const dy = e.deltaY * mult;
+  if (e.ctrlKey || e.metaKey) {
+    zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
+  } else if (e.shiftKey && dx === 0) {
+    targetPanX -= dy; startAnimation();
+  } else {
+    targetPanX -= dx; targetPanY -= dy; startAnimation();
+  }
+}, { passive: false });
+
+// Protótipo Navegável (SCREENS com estado vivo + Esc)
+function openPrototype(step) {
+  if (!protoEl) return;
+  protoEl.classList.add("open");
+  document.getElementById("protoCaption").textContent = CAPTIONS[step] || "";
+  document.querySelectorAll(".proto-steps button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.p === String(step));
+  });
+  const body = document.getElementById("protoBody");
+  body.innerHTML = SCREENS[step]();
+  body.classList.remove("proto-fade");
+  void body.offsetWidth;
+  body.classList.add("proto-fade");
+}
+function closePrototype() { if (protoEl) protoEl.classList.remove("open"); }
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closePrototype(); });
+
+fitScreen();
 ```
-
-*(No `mousedown`, adicione `if (isFixedMode) return;` logo na primeira linha para não arrastar a tela no modo fixo.)*
-
-## 6. Padrão Avançado: Blueprint de Produto & Protótipo Navegável
-
-Para sistemas completos (produto + arquitetura técnica + telas), use `examples/blueprint-produto-prototipo.html` como referência estrutural. Ele organiza o canvas em 6 blocos claros:
-
-1. **Service Blueprint (`.bp`):** grade com raias `Etapa`, `Cliente vê` (com mini-mockups `.mini`), separador `LINHA DE VISIBILIDADE` (`.bp-divider`), `Sistema faz` e `Garantia`, além de faixa de caminho alternativo/erro (`.branch`) e cards de economia unitária/isolamento (`.backstage`).
-2. **Wireflow + Protótipo Navegável (`.screens` + `.proto`):** telas conectadas com `.conn` onde áreas `.hot` abrem um player modal centralizado (`.proto`, fechável com `Esc`), suportando estado vivo (ex.: saldo/idempotência e blocos `contenteditable`).
-3. **Máquina de Estados (`.sm`):** estados com filete superior semântico (`--c`), endpoint associado (`.ep`), desvio de rejeição (`.reject-drop`) e faixa de transação atômica (`.tx-band`).
-4. **Regras Críticas & Provas (`.rules`):** cards ligando cada regra de negócio à sua implementação e teste automatizado (`.test-pass`).
-5. **Modelo de Dados ER (`.er` / `.tbl`):** tabelas com badges tipados `.k.pk`, `.k.fk`, `.k.uq` e `.k.ck`.
-6. **Roadmap Modular (`.roadmap`):** núcleo entregue em destaque (`.mod.core`) seguido dos módulos opcionais.
