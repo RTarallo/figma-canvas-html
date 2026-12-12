@@ -44,9 +44,10 @@ body {
 - **Cards limpos, sem fundos coloridos pesados:** prefira superfície sólida do tema (`#FFFFFF` no light, `#111827` no dark), `border: 1px solid var(--border)`, `border-radius: 16px`, sombra suave e apenas um **filete colorido** (`border-top: 3px solid ...` ou `border-left: 6px solid ...`) para indicar categoria.
 - **Contorno de diagrama (`.diagram-frame`):** envolva o diagrama principal com `border: 1.5px solid ...`, `border-radius: 24px` e fundo translúcido para o grid pontilhado aparecer por trás.
 - **Ícones de software (nunca emojis):** use SVGs inline limpos (estilo Lucide, `stroke-width="2"`, `15px`) nas cores semânticas dos blocos em vez de emojis.
-- **Header editorial + KPIs + Pílulas de navegação:** no topo do canvas, inclua um card com eyebrow tag, título (`letter-spacing: -0.025em`), 3–5 mini KPIs (`font-variant-numeric: tabular-nums`) e botões de âncora (`jumpTo(id)`).
-- **Fluxos com setas SVG e pílulas:** desenhe conexões entre blocos com `<svg>` sobreposto (`pointer-events: none`) e rótulos em pílulas arredondadas (`border-radius: 9999px`) sem sobrepor caixas ou linhas.
-- **Mockups de App (quando aplicável):** proporção real de smartphone (`border-radius: 36px`, `min-height: 560px`, statusbar no topo, footer com campo de input e home indicator) para nenhuma mensagem ou botão cortar.
+- **Header editorial + KPIs + Pílulas de navegação (`.hero`):** no topo do canvas, inclua um hero card com faixa superior em gradiente, eyebrow tag com dot, título destacando o ganho principal com `<em>` na cor primária (`letter-spacing: -0.035em`), subtítulo lead, CTAs à direita (ex.: botão primário para protótipo navegável e botão secundário), 3–5 KPIs (`font-variant-numeric: tabular-nums`) e índice numerado (`01`, `02`, ...) com botões `jumpTo(id)`.
+- **Cabeçalhos de seção padronizados (`.sec-head`):** cada seção começa com número monoespaçado (`01 — TÍTULO`), título `h2`, resumo de 1 linha e tags laterais alinhadas à direita.
+- **Conectores robustos em Grid (`.conn`):** para setas entre colunas de fluxos, prefira colunas dedicadas de `28px`–`40px` no próprio CSS Grid com `<svg viewBox="0 0 28 14">` inline em vez de `<svg>` absolutos sobrepostos — assim as setas nunca desalinham com o conteúdo.
+- **Mockups de App / Wireflows (`.device`):** moldura realista (`border-radius: 22px`, `border: 6px solid #1F232B`, topbar com luzes + marca, corpo flexível e footer) para nenhuma mensagem ou botão cortar. Use `.hot` em elementos clicáveis para destacar com contorno na cor primária no hover.
 
 ## 4. Canvas Interativo (Pan, Zoom, Fit & Jump)
 
@@ -259,3 +260,14 @@ function toggleLayoutMode() {
 ```
 
 *(No `mousedown`, adicione `if (isFixedMode) return;` logo na primeira linha para não arrastar a tela no modo fixo.)*
+
+## 6. Padrão Avançado: Blueprint de Produto & Protótipo Navegável
+
+Para sistemas completos (produto + arquitetura técnica + telas), use `examples/blueprint-produto-prototipo.html` como referência estrutural. Ele organiza o canvas em 6 blocos claros:
+
+1. **Service Blueprint (`.bp`):** grade com raias `Etapa`, `Cliente vê` (com mini-mockups `.mini`), separador `LINHA DE VISIBILIDADE` (`.bp-divider`), `Sistema faz` e `Garantia`, além de faixa de caminho alternativo/erro (`.branch`) e cards de economia unitária/isolamento (`.backstage`).
+2. **Wireflow + Protótipo Navegável (`.screens` + `.proto`):** telas conectadas com `.conn` onde áreas `.hot` abrem um player modal centralizado (`.proto`, fechável com `Esc`), suportando estado vivo (ex.: saldo/idempotência e blocos `contenteditable`).
+3. **Máquina de Estados (`.sm`):** estados com filete superior semântico (`--c`), endpoint associado (`.ep`), desvio de rejeição (`.reject-drop`) e faixa de transação atômica (`.tx-band`).
+4. **Regras Críticas & Provas (`.rules`):** cards ligando cada regra de negócio à sua implementação e teste automatizado (`.test-pass`).
+5. **Modelo de Dados ER (`.er` / `.tbl`):** tabelas com badges tipados `.k.pk`, `.k.fk`, `.k.uq` e `.k.ck`.
+6. **Roadmap Modular (`.roadmap`):** núcleo entregue em destaque (`.mod.core`) seguido dos módulos opcionais.

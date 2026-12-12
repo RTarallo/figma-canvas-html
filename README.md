@@ -18,6 +18,9 @@ Tudo sai em um único arquivo `.html` autônomo, com grid pontilhado estilo Figm
   - `emerald-light` *(branco puro com esmeralda)*
 - **Zero dependências de runtime:** HTML + CSS + JS puros — abre direto no navegador via `file://` sem build, npm ou servidor.
 - **Agnóstica de modelo:** funciona em qualquer CLI/IDE/agente compatível com Agent Skills (`SKILL.md`).
+- **Exemplos prontos em `examples/`:**
+  - `examples/blueprint-produto-prototipo.html` — *Blueprint completo de Produto & Arquitetura* com Hero editorial, Service Blueprint (`Cliente vê → Sistema faz → Garantia`), Wireflow com **protótipo navegável**, Máquina de Estados, Regras Críticas, Diagrama ER e Roadmap.
+  - `examples/fluxo-simples.html` — fluxo enxuto de demonstração.
 
 ---
 
