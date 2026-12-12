@@ -83,7 +83,6 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
   width: 1440px;
   padding: 40px 48px 140px;
   transform-origin: 0 0;
-  will-change: transform;
   cursor: grab;
   user-select: none;
 }
@@ -95,7 +94,7 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
 .section { margin-top: 64px; }
 .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .sec-num { font: 800 13px var(--mono); color: var(--pink); letter-spacing: 0.04em; }
-.frame { background: rgba(255, 255, 255, 0.7); border: 1.5px solid var(--line-strong); border-radius: 24px; padding: 28px; backdrop-filter: blur(2px); }
+.frame { background: rgba(255, 255, 255, 0.92); border: 1.5px solid var(--line-strong); border-radius: 24px; padding: 28px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-sm); }
 .conn { display: flex; align-items: center; justify-content: center; color: var(--line-strong); }
 .conn svg { width: 100%; height: 14px; overflow: visible; }
@@ -160,7 +159,7 @@ const protoEl = document.getElementById("proto");
 function clampZoom(z) { return Math.min(2.5, Math.max(0.35, z)); }
 
 function renderTransform() {
-  stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+  stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   document.body.style.backgroundPosition = `${panX}px ${panY}px`;
   const grid = Math.max(10, 20 * zoom);
   document.body.style.backgroundSize = `${grid}px ${grid}px`;
@@ -182,7 +181,9 @@ function startAnimation() {
       Math.abs(targetPanY - panY) < 0.05 &&
       Math.abs(targetZoom - zoom) < 0.0005;
     if (settled) {
-      panX = targetPanX; panY = targetPanY; zoom = targetZoom;
+      panX = targetPanX = Math.round(targetPanX);
+      panY = targetPanY = Math.round(targetPanY);
+      zoom = targetZoom;
       renderTransform(); animId = null; return;
     }
     renderTransform();
