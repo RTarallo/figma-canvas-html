@@ -54,6 +54,10 @@ Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>`
    - **Roadmap modular (`.roadmap` + `.mod`):** card escuro sólido `.mod.core` destacando o núcleo entregue contra os cards claros dos módulos opcionais.
 5. **Protótipo navegável com estado vivo (`.proto`):**
    - Os elementos `.hot` das telas no canvas e o botão `▶ Protótipo` da `.figma-bar` abrem um player modal centralizado (`.proto`, fechável com `Esc` ou clique fora) com funções de tela (`SCREENS`), variáveis reais de estado (ex.: saldo, idempotência, `contenteditable="true"`) e barra de etapas (`.proto-steps`).
+6. **Nitidez vetorial em qualquer zoom (proibido borrar texto):**
+   - Nunca use `will-change: transform` em `.canvas-stage`, `translate3d(...)` na função `renderTransform()` ou `backdrop-filter: blur(...)` em `.frame` / `.diagram-frame` dentro do canvas escalado (isso congela a camada em bitmap e embaça o texto ao dar zoom). Use sempre `translate(${panX}px, ${panY}px) scale(${zoom})` 2D e arredonde `panX`/`panY` com `Math.round` ao assentar a animação (`settled`).
+7. **Blindagem de ícones e bolinhas numeradas (`.ico`, `.bp-step-num`):**
+   - Nunca escreva seletores genéricos como `.bp-step-head span` ou `.flow-title span` dentro de containers que possuem `<span class="bp-step-num">` ou `<span class="ico">`: um seletor de tag sobrescreve `display: inline-flex` e `color` e joga o número/ícone para fora da bolinha. Use sempre seletores diretos (ex.: `.bp-step-head > div > span`, `.flow-title > div > span`) e mantenha `line-height: 1; flex-shrink: 0;` nos badges.
 
 ---
 
@@ -91,11 +95,16 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
 /* Hero, Cabeçalho de Seção, Frame e Conectores */
 .hero { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 36px 40px 32px; box-shadow: var(--shadow-md); position: relative; overflow: hidden; }
 .hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--pink) 0%, var(--indigo) 55%, var(--green) 100%); }
+.btn-cta .play { width: 22px; height: 22px; border-radius: 50%; background: var(--pink); display: inline-flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; }
+.btn-cta .play svg { display: block; flex-shrink: 0; }
+.toc button b { width: 22px; height: 22px; border-radius: 50%; background: var(--aux); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; line-height: 1; flex-shrink: 0; }
 .section { margin-top: 64px; }
 .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .sec-num { font: 800 13px var(--mono); color: var(--pink); letter-spacing: 0.04em; }
 .frame { background: rgba(255, 255, 255, 0.92); border: 1.5px solid var(--line-strong); border-radius: 24px; padding: 28px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-sm); }
+.ico { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.ico svg { width: 17px; height: 17px; display: block; flex-shrink: 0; }
 .conn { display: flex; align-items: center; justify-content: center; color: var(--line-strong); }
 .conn svg { width: 100%; height: 14px; overflow: visible; }
 .conn.pink { color: var(--pink); }
@@ -103,6 +112,9 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
 
 /* Service Blueprint (.bp) */
 .bp { display: grid; grid-template-columns: 148px 1fr 28px 1fr 28px 1fr 28px 1fr; }
+.bp-step-head { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; }
+.bp-step-num { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; background: var(--ink); color: #fff; font: 800 12px var(--mono); display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.bp-step-head > div > span { display: block; font-size: 12px; color: var(--muted); }
 .bp-divider { grid-column: 1 / -1; height: 0; margin: 4px 0; border-top: 1.5px dashed var(--line-strong); position: relative; }
 .bp-divider span { position: absolute; right: 0; top: -10px; background: var(--bg); padding: 0 8px; font: 700 10px var(--mono); letter-spacing: 0.08em; color: var(--muted); }
 .mini { background: var(--ui-bg); color: var(--ui-ink); border-radius: 14px; padding: 12px; font-size: 12px; box-shadow: 0 10px 24px rgba(13, 15, 18, 0.18); min-height: 112px; display: flex; flex-direction: column; gap: 8px; }
@@ -120,6 +132,7 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
 .state { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; position: relative; display: flex; flex-direction: column; gap: 8px; }
 .state::before { content: ""; position: absolute; left: 16px; right: 16px; top: -1px; height: 3px; border-radius: 0 0 3px 3px; background: var(--c, var(--ink)); }
 .rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.test-pass i { width: 16px; height: 16px; border-radius: 50%; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; line-height: 1; flex-shrink: 0; }
 .er { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .tbl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .roadmap { display: grid; grid-template-columns: 1.25fr repeat(5, 1fr); gap: 14px; align-items: stretch; }

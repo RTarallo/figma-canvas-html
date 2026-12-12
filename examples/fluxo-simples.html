@@ -48,7 +48,6 @@
       width: 1280px;
       padding: 40px 36px 120px;
       transform-origin: 0 0;
-      will-change: transform;
       cursor: grab;
       user-select: none;
     }
@@ -156,12 +155,11 @@
     /* Frame do Diagrama */
     .diagram-frame {
       position: relative;
-      background: rgba(255, 255, 255, 0.58);
+      background: rgba(255, 255, 255, 0.92);
       border: 1.5px solid var(--border);
       border-radius: 24px;
       padding: 32px;
       margin-bottom: 28px;
-      backdrop-filter: blur(4px);
     }
 
     .frame-title {
@@ -520,7 +518,7 @@
     }
 
     function renderTransform() {
-      stage.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
       document.body.style.backgroundPosition = `${panX}px ${panY}px`;
       const grid = Math.max(10, 20 * zoom);
       document.body.style.backgroundSize = `${grid}px ${grid}px`;
@@ -545,8 +543,8 @@
           Math.abs(targetZoom - zoom) < 0.0005;
 
         if (settled) {
-          panX = targetPanX;
-          panY = targetPanY;
+          panX = targetPanX = Math.round(targetPanX);
+          panY = targetPanY = Math.round(targetPanY);
           zoom = targetZoom;
           renderTransform();
           animId = null;
