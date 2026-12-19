@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Canvas · título do artefato</title>
+<!-- figma-canvas-html · template base: mundo 2D livre + fluxos em tela + protótipo navegável.
+     Copie este arquivo, troque os tokens pelos do tema (themes/) e substitua o conteúdo de exemplo. -->
+<style>
+    :root {
+      /* Canvas (tema: editorial-magenta) — troque pelos tokens do tema escolhido */
+      --bg: #FAF9FC; --dot: #DED8EC;
+      --surface: #FFFFFF; --aux: #F7F5FB; --line: #ECE8F4; --line-strong: #DCD5EA;
+      --ink: #1D1B4B; --body: #4A476E; --muted: #7A769A;
+      --pink: #E63888;   --pink-t: #FCEAF3;   --pink-i: #B01D62;
+      --indigo: #4F46E5; --indigo-t: #EEF2FF; --indigo-i: #3730A3;
+      --green: #16A34A;  --green-t: #DCFCE7;  --green-i: #166534;
+      --amber: #F59E0B;  --amber-t: #FEF3C7;  --amber-i: #92400E;
+      --red: #EF4444;    --red-t: #FEE2E2;    --red-i: #B91C1C;
+      --link: #98A2B3;   --tap: #38BDF8;
+      --bar-bg: rgba(29, 27, 75, 0.94);
+      /* Produto (telas reais do software) */
+      --ui-bg: #0D0F12; --ui-elev: #14171C; --ui-surf: #1A1E25; --ui-line: #262B35;
+      --ui-ink: #F1F5F9; --ui-muted: #8B95A5; --ui-accent: #22C55E;
+      --font: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(29, 27, 75, 0.04), 0 2px 8px rgba(29, 27, 75, 0.04);
+      --shadow-md: 0 2px 4px rgba(29, 27, 75, 0.04), 0 12px 28px rgba(29, 27, 75, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: var(--font); color: var(--ink); line-height: 1.45; -webkit-font-smoothing: antialiased;
+      background-color: var(--bg); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px); background-size: 20px 20px;
+    }
+    /* ---------- Barra flutuante (fora do mundo escalado: blur permitido) ---------- */
+    .figma-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--bar-bg); backdrop-filter: blur(10px); color: #fff; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; box-shadow: 0 12px 28px rgba(29,27,75,.3); font-size: 12px; font-weight: 600; }
+    .figma-bar button { background: transparent; border: 0; color: #fff; font: inherit; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+    .figma-bar button:hover { background: rgba(255,255,255,.12); }
+    #zoomLabel { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; opacity: .8; }
+    /* ---------- Canvas livre 2D (figma-canvas-html) ---------- */
+    html, body { height: 100%; }
+    body { overflow: hidden; }
+    .canvas-stage { position: absolute; left: 0; top: 0; width: auto; padding: 0; margin: 0; transform-origin: 0 0; cursor: grab; user-select: none; }
+    .canvas-stage.panning { cursor: grabbing; }
+    .canvas-stage > * { position: absolute; }
+    .canvas-stage > .section { margin: 0; }
+    .canvas-stage > .links { left: 0; top: 0; pointer-events: none; overflow: visible; }
+    .frame-label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--muted, #667085); white-space: nowrap; }
+    .frame-label b { color: var(--ink, #101828); font-size: 22px; letter-spacing: -0.02em; }
+    .link-lbl { position: absolute; transform: translate(-50%, -50%); background: var(--surface, #fff); border: 1px solid var(--line-strong, #D0D5DD); color: var(--muted, #475467); border-radius: 9999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+    /* painel fixo de navegação (fora do mundo escalado) */
+    .canvas-nav { position: fixed; top: 16px; left: 16px; z-index: 100; min-width: 180px; max-height: calc(100vh - 120px); overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px; background: color-mix(in srgb, var(--surface, #fff) 94%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line, #E4E7EC); border-radius: 14px; box-shadow: 0 8px 24px rgba(16, 24, 40, .08); }
+    .canvas-nav .t { font-size: 11px; font-weight: 700; color: var(--muted, #667085); letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px 6px; }
+    .canvas-nav button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 8px; font-weight: 600; font-size: 13px; font-family: inherit; color: var(--ink, #101828); cursor: pointer; }
+    .canvas-nav button:hover { background: color-mix(in srgb, var(--pink, #E63888) 12%, transparent); color: var(--pink, #E63888); }
+    .canvas-hint { position: fixed; right: 16px; bottom: 22px; z-index: 100; font-size: 11.5px; color: var(--muted, #667085); background: color-mix(in srgb, var(--surface, #fff) 92%, transparent); border: 1px solid var(--line, #E4E7EC); border-radius: 9999px; padding: 6px 12px; }
+    /* Fixo = modo leitura com rolagem nativa */
+    body.fixed-mode { overflow: auto; height: auto; }
+    body.fixed-mode .canvas-stage { transform: none !important; left: 250px; top: 24px; cursor: default; user-select: text; }
+    body.fixed-mode .canvas-hint { display: none; }
+
+    /* ---------- Blocos do documento ---------- */
+    .board { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px 28px; box-shadow: var(--shadow-md); }
+    .hero { position: relative; overflow: hidden; }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--pink), var(--indigo) 55%, var(--green)); }
+    .eyebrow { display: inline-flex; gap: 8px; align-items: center; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--pink-i); background: var(--pink-t); padding: 4px 10px; border-radius: 999px; }
+    .hero h1 { font-size: 36px; letter-spacing: -0.035em; margin: 14px 0 8px; }
+    .hero h1 em { font-style: normal; color: var(--pink); }
+    .hero p { color: var(--body); margin: 0; }
+    .kpis { display: flex; gap: 12px; margin-top: 20px; }
+    .kpi { background: var(--aux); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; min-width: 150px; }
+    .kpi b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .kpi span { font-size: 12px; color: var(--muted); }
+    .notes { font-size: 13px; color: var(--body); }
+    .notes h3 { margin: 0 0 8px; font-size: 16px; color: var(--ink); }
+    .notes ul { margin: 0; padding-left: 18px; }
+    .rref { display: inline-block; font: 700 10px var(--mono); color: var(--amber-i); background: var(--amber-t); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+    .phone-col, .device-col { width: max-content; display: flex; flex-direction: column; gap: 10px; }
+    .phone-name { display: flex; justify-content: space-between; align-items: baseline; }
+    .phone-name b { font-size: 15px; } .phone-name span { font-size: 12px; color: var(--muted); }
+
+    /* ---------- Frame de dispositivo (.device[data-device]) — tokens --ui-* ----------
+       phone | tablet | browser | desktop | watch | none. Escolha pelo pedido do usuário.
+       Dimensões vêm de --dw/--dh (o JS define pelo DEVICES; os valores abaixo são o padrão). */
+    .device { position: relative; width: var(--dw, 320px); min-height: var(--dh, 600px); background: var(--ui-bg); color: var(--ui-ink); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 18px 40px rgba(13,15,18,.22); font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+    .device[data-device="phone"], .phone { --dw: 280px; --dh: 580px; border: 8px solid #1F232B; border-radius: 36px; }
+    .device[data-device="tablet"] { --dw: 560px; --dh: 720px; border: 10px solid #1F232B; border-radius: 28px; }
+    .device[data-device="browser"], .device[data-device="desktop"] { --dw: 880px; --dh: 540px; border: 1px solid #2A2F3A; border-radius: 12px; }
+    .device[data-device="watch"] { --dw: 200px; --dh: 236px; border: 10px solid #1F232B; border-radius: 52px; }
+    .device[data-device="none"] { --dw: 360px; --dh: 0px; border: 1px solid var(--ui-line); border-radius: 14px; }
+    .dv-body { flex: 1; display: flex; min-height: 0; }
+    .scr { flex: 1; min-width: 0; padding: 8px 14px 12px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
+    .device[data-device="browser"] .scr, .device[data-device="desktop"] .scr { padding: 18px 22px; gap: 12px; font-size: 12.5px; }
+    .device[data-device="watch"] .scr { padding: 14px 12px; text-align: center; align-items: center; justify-content: center; }
+    /* cromo: statusbar + homebar (phone/tablet) · barra de endereço (browser) · barra de título (desktop) */
+    .statusbar { display: flex; justify-content: space-between; padding: 10px 20px 4px; font-size: 11px; font-weight: 600; }
+    .homebar { height: 18px; background: var(--ui-elev); display: flex; justify-content: center; align-items: center; flex: none; }
+    .homebar::after { content: ""; width: 96px; height: 4px; border-radius: 4px; background: #555a66; }
+    .dv-chrome { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--ui-elev); border-bottom: 1px solid var(--ui-line); flex: none; }
+    .dv-dots { display: flex; gap: 6px; } .dv-dots i { width: 10px; height: 10px; border-radius: 50%; background: #3a3f4a; }
+    .dv-dots i:nth-child(1) { background: #f87171; } .dv-dots i:nth-child(2) { background: #fbbf24; } .dv-dots i:nth-child(3) { background: #4ade80; }
+    .dv-url { flex: 1; max-width: 420px; margin: 0 auto; background: var(--ui-surf); border: 1px solid var(--ui-line); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: var(--ui-muted); text-align: center; }
+    .dv-title { flex: 1; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--ui-muted); }
+    /* navegação: tabbar (phone/tablet) · sidebar (browser/desktop) · nenhuma (watch/none) */
+    .tabbar { display: flex; border-top: 1px solid var(--ui-line); background: var(--ui-elev); flex: none; }
+    .tabbar div { flex: 1; text-align: center; padding: 10px 0 5px; font-size: 10px; color: var(--ui-muted); }
+    .tabbar div.on, .sidenav div.on { color: var(--ui-accent); font-weight: 700; }
+    .sidenav { width: 168px; flex: none; background: var(--ui-elev); border-right: 1px solid var(--ui-line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+    .sidenav b { font-size: 13px; padding: 2px 8px 12px; }
+    .sidenav div { padding: 7px 8px; border-radius: 8px; color: var(--ui-muted); }
+    .sidenav div.on { background: rgba(34,197,94,.12); }
+    /* ícones (Lucide inline): sempre com rótulo visível ou aria-label; nunca emoji como ícone de UI */
+    .ic { width: 14px; height: 14px; flex: none; display: inline-block; vertical-align: -2px; }
+    .ic.sm { width: 15px; height: 15px; } .ic.tab { width: 20px; height: 20px; }
+    .ib { display: inline-flex; align-items: center; gap: 6px; } .ib.c { justify-content: center; }
+    .tabbar div { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 5px; }
+    .tabbar div.on .ic { stroke-width: 2.4; }
+    .sidenav div { display: flex; align-items: center; gap: 8px; }
+    .sidenav .ic { width: 16px; height: 16px; }
+    .sample { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 8.5px; color: #6b7080; letter-spacing: .04em; text-transform: uppercase; z-index: 2; }
+    .device[data-device="browser"] .sample, .device[data-device="desktop"] .sample { top: auto; bottom: 8px; left: auto; right: 12px; transform: none; }
+    /* modal (desktop/web) — equivalente ao sheet do mobile */
+    .modalwrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 86%); max-height: 86%; overflow-y: auto; background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 48px rgba(0,0,0,.5); z-index: 3; }
+    .u-h { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 0; }
+    .u-card { background: var(--ui-elev); border: 1px solid var(--ui-line); border-radius: 14px; padding: 10px 11px; }
+    .u-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .u-lbl { font-size: 10.5px; color: var(--ui-muted); margin-bottom: 4px; }
+    .u-muted { color: var(--ui-muted); font-size: 10.5px; }
+    .u-item { border-bottom: 1px solid var(--ui-line); padding: 7px 0; } .u-item:last-child { border-bottom: 0; }
+    .u-item.done b { text-decoration: line-through; color: var(--ui-muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--ui-line); font-size: 10.5px; color: #c9ccd3; }
+    .chip.sel { background: var(--ui-accent); border-color: var(--ui-accent); color: #0b0d10; font-weight: 700; }
+    .u-btn { text-align: center; padding: 11px; border-radius: 12px; font-weight: 700; font-size: 12.5px; }
+    .u-btn.pri { background: var(--ui-accent); color: #0b0d10; }
+    .u-btn.sec { border: 1px solid var(--ui-line); color: var(--ui-ink); }
+    .u-btn.ghost { color: var(--ui-muted); }
+    .u-btn.off { opacity: .4; }
+    .u-field { display: block; background: var(--ui-surf); border: 1px solid var(--ui-line); border-radius: 10px; padding: 8px 10px; font-size: 11.5px; }
+    .u-field small { display: block; color: var(--ui-muted); font-size: 9.5px; }
+    .tag { font-size: 9px; padding: 2px 6px; border-radius: 6px; background: #22252c; color: var(--ui-muted); }
+    .tag.hi { background: rgba(34,197,94,.15); color: var(--ui-accent); }
+    .dimmer { position: absolute; inset: 0; background: rgba(0,0,0,.6); }
+    .sheetwrap { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; background: var(--ui-bg); border-top: 1px solid var(--ui-line); border-radius: 20px 20px 0 0; padding: 6px 14px 22px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; overflow-y: auto; }
+    .sheet-top { width: 36px; height: 4px; border-radius: 4px; background: #3a3e48; margin: 2px auto 4px; flex: none; }
+    .toast { position: absolute; left: 12px; right: 12px; bottom: 70px; z-index: 3; background: #2b2e36; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+    .toast b { color: var(--ui-accent); white-space: nowrap; cursor: pointer; }
+    /* toque destacado nos fluxos em tela */
+    .tap { box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--tap) !important; position: relative; z-index: 1; }
+
+    /* ---------- Fluxos em tela (.flowb) ---------- */
+    .flowb { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 28px 26px; box-shadow: var(--shadow-md); }
+    .fh { display: flex; align-items: center; gap: 10px; }
+    .fh .id { font: 700 11px var(--mono); color: var(--pink-i); background: var(--pink-t); padding: 2px 8px; border-radius: 999px; }
+    .fh b { font-size: 20px; letter-spacing: -0.02em; }
+    .fg { margin: 4px 0 22px; color: var(--body); font-size: 14px; }
+    .strip { display: flex; align-items: flex-start; }
+    .step { width: var(--dw, 280px); flex: none; position: relative; display: flex; flex-direction: column; gap: 12px; }
+    .step-n { position: absolute; top: -10px; left: -10px; z-index: 4; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font: 800 12px var(--mono); display: flex; align-items: center; justify-content: center; line-height: 1; }
+    .cap b { display: block; font-size: 14px; color: var(--ink); margin-bottom: 4px; }
+    .cap p { margin: 0; font-size: 12.5px; color: var(--body); line-height: 1.45; }
+    .farrow { width: 120px; flex: none; position: relative; margin-top: var(--arrow-y, 280px); height: 14px; }
+    .farrow svg { width: 120px; height: 14px; display: block; overflow: visible; }
+    .farrow span { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; background: var(--surface); border: 1px solid var(--line-strong); color: var(--body); border-radius: 999px; padding: 2px 9px; }
+    .farrow span:empty { display: none; }
+
+    /* ---------- Abas Canvas | Protótipo + protótipo navegável (fora do mundo) ---------- */
+    .view-tabs { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 300; display: flex; gap: 2px; padding: 4px; background: var(--bar-bg); border-radius: 999px; box-shadow: 0 8px 24px rgba(16,24,40,.18); }
+    .view-tabs button { border: 0; background: transparent; color: #E2E8F0; font: 600 13px var(--font); padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+    .view-tabs button.on { background: #fff; color: var(--ink); }
+    body.proto-on .canvas-nav, body.proto-on .figma-bar, body.proto-on .canvas-hint { display: none; }
+    #proto { position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center; gap: 48px; padding: 64px 24px 24px; overflow: auto; background-color: var(--bg); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px); background-size: 20px 20px; }
+    #proto.open { display: flex; }
+    #protoDevice { flex: none; height: min(var(--ph, 844px), calc(100vh - 96px)); min-height: 0; max-width: calc(100vw - 48px); }
+    #protoDevice .scr { overflow-y: auto; scrollbar-width: none; }
+    #protoDevice [data-act] { cursor: pointer; }
+    #protoDevice .u-btn.off { cursor: not-allowed; }
+    #protoDevice .pin { font: inherit; color: var(--ui-ink); background: transparent; border: 0; outline: none; width: 100%; padding: 2px 0 0; color-scheme: dark; }
+    #protoDevice .pin::placeholder { color: #5d626e; }
+    #protoDevice .sheetwrap { top: 48px; }
+    .proto-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 14px; color: var(--body); font-size: 13px; }
+    .proto-side h2 { margin: 0; font-size: 22px; color: var(--ink); letter-spacing: -0.02em; }
+    .proto-side .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    .proto-side .box b { color: var(--ink); }
+    .proto-side .ctl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .proto-side .ctl button { border: 1px solid var(--line-strong); background: var(--aux); color: var(--body); border-radius: 999px; padding: 6px 12px; font: 600 12px var(--font); cursor: pointer; }
+    .proto-side .ctl button:hover { border-color: var(--pink); color: var(--pink-i); }
+    .proto-side ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; }
+    .proto-side .mono { font: 12px var(--mono); color: var(--muted); margin-top: 4px; }
+    .proto-side select { margin-top: 8px; width: 100%; font: 600 12px var(--font); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--aux); color: var(--ink); }
+    @media (max-width: 860px) { .proto-side { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#98A2B3"/></marker>
+</defs></svg>
+
+<!-- Abas fixas: Canvas | Protótipo (remova as duas abas e o #proto se o artefato não tiver protótipo) -->
+<div class="view-tabs" role="tablist"><button id="tabCanvas" class="on" role="tab" onclick="showView('canvas')">Canvas</button><button id="tabProto" role="tab" onclick="showView('proto')">▶ Protótipo</button></div>
+
+<!-- Protótipo navegável: overlay fora do mundo escalado; o motor pausa pan/zoom enquanto .open -->
+<div id="proto" aria-label="Protótipo navegável">
+  <div class="proto-side">
+    <h2>Protótipo navegável</h2>
+    <div class="box"><b>Dia simulado</b><div class="mono" id="protoToday"></div><div class="mono" id="protoState"></div>
+      <div class="ctl"><button data-ctl="back">− 1 dia</button><button data-ctl="day">+ 1 dia</button><button data-ctl="now">Hoje real</button></div></div>
+    <div class="box"><b>Dispositivo</b><select id="protoDeviceSel" aria-label="Dispositivo do protótipo"><option value="phone">Celular</option><option value="tablet">Tablet</option><option value="browser">Navegador (web)</option></select></div>
+    <div class="box"><b>Dados</b><div class="ctl"><button data-ctl="seed">Carregar exemplo</button><button data-ctl="reset">Zerar</button></div>
+      <div class="mono">Dados ilustrativos, salvos só neste navegador.</div></div>
+    <div class="box"><b>O que testar</b><ul><li>Criar tarefa (sheet no mobile, modal no web; o Salvar só liga com título).</li><li>Trocar o dispositivo: a navegação vira tabbar ou sidebar.</li><li>Concluir e desfazer.</li><li>Avançar o dia: tarefas de amanhã viram de hoje.</li></ul></div>
+    <div class="mono">Esc ou a aba Canvas volta.</div>
+  </div>
+  <div class="device" id="protoDevice"></div>
+</div>
+
+<div class="canvas-nav" id="canvasNav" data-title="Título do canvas"></div>
+<div class="canvas-hint">arraste para mover · ⌘/Ctrl + scroll ou pinça para zoom · ⌘0 encaixa</div>
+
+<!-- MUNDO 2D: filhos diretos usam left/top em px. data-col empilha pela altura real. data-nav entra no painel. -->
+<div class="canvas-stage" id="canvasStage">
+  <svg class="links" id="links"></svg>
+
+  <div class="board hero" id="b-capa" data-nav="Capa" style="left:0;top:0;width:900px">
+    <span class="eyebrow">Produto · v1 · dados ilustrativos</span>
+    <h1>Tese de valor em <em>uma frase</em></h1>
+    <p>Contexto em 2 linhas: para quem é, o que resolve e o que fica fora. Troque todo este conteúdo.</p>
+    <div class="kpis"><div class="kpi"><b>3</b><span>telas</span></div><div class="kpi"><b>1</b><span>fluxo em tela</span></div><div class="kpi"><b>&lt; 10 s</b><span>para criar uma tarefa</span></div></div>
+  </div>
+
+  <div class="frame-label" id="telas-label" data-nav="Telas (jornada)" data-group="scr-inicio scr-nova scr-ajustes" style="left:0;top:420px"><b>Telas</b> jornada a partir da tela inicial</div>
+  <!-- telas da jornada: renderJourney() insere aqui -->
+
+  <div class="frame-label" style="left:1500px;top:420px"><b>Fluxos em tela</b> cada passo é o estado real da tela · contorno azul = toque · a seta diz a ação</div>
+  <!-- fluxos: renderFlows() insere boards .flowb com data-col="f" a partir de left:1500 top:500 -->
+
+  <div class="board notes" id="b-notas" data-col="n" data-nav="Notas e regras" style="left:0;top:1440px;width:1380px">
+    <h3>Notas e regras</h3>
+    <ul>
+      <li>Título obrigatório (1–80 caracteres) <span class="rref">R1</span></li>
+      <li>Concluir pode ser desfeito por 5 s <span class="rref">R2</span></li>
+      <li>Tarefas vencidas aparecem primeiro, sem alarme vermelho <span class="rref">R3</span></li>
+    </ul>
+  </div>
+</div>
+
+<div class="figma-bar">
+  <button onclick="fitScreen()">Fit</button>
+  <button onclick="setZoom(targetZoom / 1.2)">−</button>
+  <span id="zoomLabel">100%</span>
+  <button onclick="setZoom(targetZoom * 1.2)">+</button>
+  <button onclick="resetCanvas()">Reset</button>
+  <button id="modeBtn" onclick="toggleLayoutMode()">Fixo</button>
+  <button onclick="showView('proto')">▶ Protótipo</button>
+</div>
+
+<script>
+    /* Ícones: Lucide v1.94.0 (licença ISC, © Lucide Icons and Contributors) · https://lucide.dev
+       Embutidos inline (funciona offline). Inclua só os ícones usados. */
+    const ICONS = {"house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "list": "<path d=\"M3 5h.01\" /> <path d=\"M3 12h.01\" /> <path d=\"M3 19h.01\" /> <path d=\"M8 5h13\" /> <path d=\"M8 12h13\" /> <path d=\"M8 19h13\" />", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />", "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" />", "file-down": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M12 18v-6\" /> <path d=\"m9 15 3 3 3-3\" />"};
+    const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+    /* ================= Frame de dispositivo (genérico) =================
+       Escolha o device pelo pedido: app mobile → phone; tablet → tablet; site/SaaS/admin → browser;
+       app nativo de computador → desktop; relógio → watch; componente solto/e-mail → none. */
+    const DEVICES = {
+      phone:   { w: 280, h: 580, nav: 'tab',  proto: [390, 844] },
+      tablet:  { w: 560, h: 720, nav: 'tab',  proto: [720, 960] },
+      browser: { w: 880, h: 540, nav: 'side', proto: [1040, 660] },
+      desktop: { w: 880, h: 540, nav: 'side', proto: [1040, 660] },
+      watch:   { w: 200, h: 236, nav: 'none', proto: [220, 260] },
+      none:    { w: 360, h: 0,   nav: 'none', proto: [420, 640] },
+    };
+    const T = (on) => (on ? ' tap' : '');
+    /* frame(device, corpo, { nav: {items, on, act?}, overlay, url, title, time, sample, size: [w,h] }) */
+    function frame(device, body, o = {}) {
+      const d = DEVICES[device] ? device : 'none', D = DEVICES[d];
+      const [w, h] = o.size || [D.w, D.h];
+      /* nav.items: [rótulo, ícone?] — o rótulo fica sempre visível (ícone nunca sozinho) */
+      const items = o.nav ? o.nav.items.map((x) => (Array.isArray(x) ? x : [x])) : [];
+      const act = (l) => (o.nav && o.nav.act ? ` data-act="${o.nav.act}" data-v="${l}"` : '');
+      const on = (l) => (o.nav && l === o.nav.on ? 'on' : '');
+      const tab = D.nav === 'tab' && items.length ? `<div class="tabbar">${items.map(([l, i]) => `<div class="${on(l)}"${act(l)}>${i ? ic(i, 'tab') : ''}<span>${l}</span></div>`).join('')}</div>` : '';
+      const side = D.nav === 'side' && items.length ? `<nav class="sidenav"><b>${o.brand || 'Produto'}</b>${items.map(([l, i]) => `<div class="${on(l)}"${act(l)}>${i ? ic(i) : ''}<span>${l}</span></div>`).join('')}</nav>` : '';
+      const top = d === 'phone' || d === 'tablet' ? `<div class="statusbar"><span>${o.time || '9:41'}</span><span>●●● 5G</span></div>`
+        : d === 'browser' ? `<div class="dv-chrome"><span class="dv-dots"><i></i><i></i><i></i></span><span class="dv-url">${o.url || 'app.exemplo.com'}</span></div>`
+        : d === 'desktop' ? `<div class="dv-chrome"><span class="dv-dots"><i></i><i></i><i></i></span><span class="dv-title">${o.title || 'Produto'}</span></div>` : '';
+      const bottom = d === 'phone' || d === 'tablet' ? '<div class="homebar"></div>' : '';
+      const sample = o.sample === false ? '' : '<span class="sample">dados ilustrativos</span>';
+      return `<div class="device" data-device="${d}" style="--dw:${w}px;--dh:${h}px">${sample}${top}<div class="dv-body">${side}<div class="scr">${body}</div></div>${o.overlay || ''}${tab}${bottom}</div>`;
+    }
+    /* camada sobre a tela: sheet no mobile, modal no web/desktop */
+    function layer(device, body, attrs = '') {
+      const web = DEVICES[device] && DEVICES[device].nav === 'side';
+      return `<div class="dimmer"${attrs}></div>${web ? `<div class="modalwrap">${body}</div>` : `<div class="sheetwrap"><div class="sheet-top"></div>${body}</div>`}`;
+    }
+    /* ================= Conteúdo de exemplo (troque) ================= */
+    const NAV = [['Início', 'house'], ['Lista', 'list'], ['Ajustes', 'settings']];
+    const card = (inner) => `<div class="u-card">${inner}</div>`;
+    const item = (t, sub, done, tap) => `<div class="u-item${done ? ' done' : ''}${T(tap)}"><div class="u-row"><b>${t}</b><span class="tag${done ? '' : ' hi'}">${done ? 'feita' : 'hoje'}</span></div><div class="u-muted">${sub}</div></div>`;
+    const btn = (t, kind = 'pri', tap) => `<div class="u-btn ${kind}${T(tap)}">${t}</div>`;
+    const chipsH = (list, sel, tap = -1) => `<div class="chips">${list.map((c, i) => `<span class="chip${i === sel ? ' sel' : ''}${T(i === tap)}">${c}</span>`).join('')}</div>`;
+    const toastH = (t, act) => `<div class="toast"><span>${t}</span>${act ? `<b>${act}</b>` : ''}</div>`;
+
+    /* telas recebem o device: o mesmo conteúdo serve para celular, tablet ou web */
+    const SCREEN = {
+      inicio: (dv, o = {}) => frame(dv, `<div class="u-h">Hoje</div>${card(`<div class="u-row"><div><b style="font-size:24px">3</b> <span class="u-muted">de 5 feitas</span></div><span class="tag hi">sequência 4 dias</span></div>`)}
+        ${card(`<div class="u-lbl">Para hoje</div>${item('Revisar proposta', 'alta · 10:00', false, o.tap1)}${item('Enviar relatório', 'média', false)}${item('Ligar para fornecedor', 'baixa', true)}`)}
+        <div style="flex:1"></div>${btn(`<span class="ib c">${ic('plus', 'sm')}Nova tarefa</span>`, 'pri', o.tapNew)}`, { nav: { items: NAV, on: 'Início' }, overlay: o.overlay }),
+      nova: (dv, o = {}) => frame(dv, `<div class="u-h">Hoje</div>`, { nav: { items: NAV, on: 'Início' }, overlay: layer(dv, `<div class="u-h">Nova tarefa</div>
+        <label class="u-field${T(o.tapTitle)}"><small>Título</small>${o.title || '<span class="u-muted">o que precisa ser feito?</span>'}</label>
+        <div><div class="u-lbl">Prioridade</div>${chipsH(['Baixa', 'Média', 'Alta'], o.prio ?? -1)}</div>
+        <div><div class="u-lbl">Prazo</div>${chipsH(['Hoje', 'Amanhã'], 0)}</div>
+        <div style="flex:1"></div>${btn('Salvar', o.title ? 'pri' : 'pri off', o.tapSave)}`) }),
+      ajustes: (dv) => frame(dv, `<div class="u-h">Ajustes</div>${card(`<div class="u-row"><span>Lembrete diário</span><span class="tag hi">9:00</span></div>`)}${card(`<div class="u-lbl">Seus dados</div>${btn(`<span class="ib c">${ic('file-down', 'sm')}Exportar JSON</span>`, 'sec')}`)}`, { nav: { items: NAV, on: 'Ajustes' } }),
+    };
+
+    /* ================= Jornada (telas no mundo) ================= */
+    const JOURNEY = [
+      { id: 'scr-inicio', n: '1 · Início', sub: 'tela inicial', s: SCREEN.inicio('phone'), x: 0 },
+      { id: 'scr-nova', n: '2 · Nova tarefa', sub: 'sheet', s: SCREEN.nova('phone', { title: 'Revisar proposta', prio: 2 }), x: 440 },
+      { id: 'scr-ajustes', n: '3 · Ajustes', sub: 'aba', s: SCREEN.ajustes('phone'), x: 880 },
+    ];
+    function renderJourney() {
+      const html = JOURNEY.map((j) => `<div class="device-col" id="${j.id}" style="left:${j.x}px;top:500px"><div class="phone-name"><b>${j.n}</b><span>${j.sub}</span></div>${j.s}</div>`).join('');
+      document.getElementById('telas-label').insertAdjacentHTML('afterend', html);
+    }
+
+    /* ================= Fluxos em tela =================
+       Fluxo: { id, col, left, top, nav, title, goal, rule?, device, steps }
+       Passo: { s: (device) => html | html, t: título, d: explicação, a: ação na seta, r: regra, device?: sobrescreve o do fluxo }
+       Marque o toque com T(true) no elemento que o usuário aciona naquele passo. */
+    const FLOWS = [
+      {
+        id: 'f1', col: 'f', left: 1400, top: 500, device: 'phone', nav: 'Fluxo · Criar tarefa (celular)', title: 'Criar tarefa · celular', goal: 'Do toque em "+ Nova tarefa" à tarefa na lista em menos de 10 s.', rule: 'R1',
+        steps: [
+          { s: (dv) => SCREEN.inicio(dv, { tapNew: true }), t: 'Toca em Nova tarefa', d: 'O botão principal abre um sheet por cima, sem trocar de tela.', a: '+ Nova tarefa' },
+          { s: (dv) => SCREEN.nova(dv, { tapTitle: true }), t: 'Digita o título', d: 'Único campo obrigatório. O Salvar fica desligado até ter título.', a: 'digita', r: 'R1' },
+          { s: (dv) => SCREEN.nova(dv, { title: 'Revisar proposta', prio: 2, tapSave: true }), t: 'Escolhe e salva', d: 'Prioridade e prazo têm padrão; mudar é opcional.', a: 'Salvar' },
+          { s: (dv) => SCREEN.inicio(dv, { overlay: toastH('Tarefa criada', 'Desfazer') }), t: 'Volta para a lista', d: 'A tarefa entra no topo e o toast permite desfazer por 5 s.', r: 'R2' },
+        ],
+      },
+      {
+        id: 'f2', col: 'f', left: 1400, top: 500, device: 'browser', nav: 'Fluxo · Criar tarefa (web)', title: 'Criar tarefa · web', goal: 'Mesmo fluxo no navegador: sidebar no lugar da tabbar e modal no lugar do sheet.', rule: 'R1',
+        steps: [
+          { s: (dv) => SCREEN.inicio(dv, { tapNew: true }), t: 'Clica em Nova tarefa', d: 'Mesma ação; o frame muda a navegação para sidebar.', a: 'clique' },
+          { s: (dv) => SCREEN.nova(dv, { title: 'Revisar proposta', prio: 2, tapSave: true }), t: 'Preenche no modal', d: 'No web a camada é um modal centralizado.', a: 'Salvar' },
+        ],
+      },
+    ];
+    const GAP = 120;
+    function renderFlows(flows = FLOWS, anchorId = 'b-notas') {
+      const html = flows.map((f) => {
+        const devOf = (st) => (DEVICES[st.device || f.device] ? st.device || f.device : 'none');
+        const width = f.steps.reduce((a, st) => a + DEVICES[devOf(st)].w, 0) + (f.steps.length - 1) * GAP + 56;
+        const strip = f.steps.map((st, i) => {
+          const dv = devOf(st), D = DEVICES[dv];
+          const scr = typeof st.s === 'function' ? st.s(dv) : st.s;
+          const arrow = i < f.steps.length - 1 ? `<div class="farrow" style="--arrow-y:${Math.round((D.h || 200) / 2)}px"><span>${st.a || ''}</span><svg viewBox="0 0 120 14"><line x1="6" y1="7" x2="110" y2="7" stroke="#98A2B3" stroke-width="2" marker-end="url(#ah)"/></svg></div>` : '';
+          return `<div class="step" style="--dw:${D.w}px"><div class="step-n">${i + 1}</div>${scr}<div class="cap"><b>${st.t}${st.r ? ` <span class="rref">${st.r}</span>` : ''}</b><p>${st.d}</p></div></div>${arrow}`;
+        }).join('');
+        return `<div class="flowb" id="${f.id}" data-col="${f.col}" data-nav="${f.nav}" style="left:${f.left}px;top:${f.top}px;width:${width}px"><div class="fh"><span class="id">${f.id.toUpperCase()}</span><b>${f.title}</b>${f.rule ? `<span class="rref">${f.rule}</span>` : ''}</div><p class="fg">${f.goal}</p><div class="strip">${strip}</div></div>`;
+      }).join('');
+      document.getElementById(anchorId).insertAdjacentHTML('beforebegin', html);
+    }
+
+    /* setas da jornada (o motor chama depois do layout) */
+    function drawLinks() {
+      const svg = document.getElementById('links');
+      stage.querySelectorAll('.link-lbl').forEach((n) => n.remove());
+      const dv = (id) => rectOf(document.querySelector('#' + id + ' .device'));
+      const lbl = (x, y, t) => { const e = document.createElement('div'); e.className = 'link-lbl'; e.style.left = x + 'px'; e.style.top = y + 'px'; e.textContent = t; stage.appendChild(e); };
+      let d = '';
+      [['scr-inicio', 'scr-nova', '+ Nova tarefa'], ['scr-nova', 'scr-ajustes', 'aba Ajustes']].forEach(([a, b, t]) => {
+        const A = dv(a), B = dv(b), y = A.y + A.h / 2;
+        d += `<path d="M${A.x + A.w + 6} ${y} H${B.x - 8}" fill="none" stroke="#98A2B3" stroke-width="2" marker-end="url(#ah2)"/>`;
+        lbl((A.x + A.w + B.x) / 2, y - 18, t);
+      });
+      svg.innerHTML = `<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#98A2B3"/></marker></defs>` + d;
+    }
+
+    renderJourney();
+    renderFlows();
+    /* ================= Protótipo navegável (esqueleto genérico) =================
+       Estado único → render() refaz o frame. Cliques por delegação em [data-act].
+       Digitação: atualize o estado no 'input' e só o #liveBtn (não re-renderize, senão perde o foco). */
+    const PROTO = {
+      key: 'canvas-proto-tarefas-v1',  // troque por artefato
+      device: 'phone',                 // device inicial: escolha pelo pedido do usuário
+      brand: 'Tarefas',
+    };
+    const P = (() => {
+      const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const d2s = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const add = (s, n) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d + n, 12); return d2s(x); };
+      const fresh = () => ({ v: 1, device: PROTO.device, today: d2s(new Date()), tasks: [], ui: { tab: 'Início', layer: null, draft: null, toast: null } });
+      let st; try { st = JSON.parse(localStorage.getItem(PROTO.key)) || fresh(); } catch { st = fresh(); }
+      if (!st || st.v !== 1) st = fresh();
+      const save = () => { try { localStorage.setItem(PROTO.key, JSON.stringify(st)); } catch { /* sem storage: segue em memória */ } };
+      const A = (act, v) => ` data-act="${act}"${v !== undefined ? ` data-v="${esc(v)}"` : ''}`;
+      const B = (t, act, kind = 'pri', off = false) => `<div class="u-btn ${kind}${off ? ' off' : ''}"${off ? '' : A(act)}>${t}</div>`;
+      const PRIOS = ['Baixa', 'Média', 'Alta'];
+      const due = (t) => (t.due <= st.today ? 'hoje' : 'amanhã');
+      const row = (t) => `<div class="u-item${t.done ? ' done' : ''}"><div class="u-row"><b>${esc(t.title)}</b><span class="tag${t.done ? '' : ' hi'}"${A('toggle', t.id)}>${t.done ? `<span class="ib">${ic('rotate-ccw')}desfazer</span>` : `<span class="ib">${ic('check')}concluir</span>`}</span></div><div class="u-muted">${PRIOS[t.prio].toLowerCase()} · ${due(t)}</div></div>`;
+      const draftOk = () => !!(st.ui.draft && st.ui.draft.title.trim());
+      const saveBtn = () => B('Salvar', 'save', 'pri', !draftOk());
+
+      const NAVI = { 'Início': 'house', 'Lista': 'list', 'Ajustes': 'settings' };
+      const VIEWS = {
+        'Início': () => {
+          const today = st.tasks.filter((t) => t.due <= st.today);
+          return `<div class="u-h">Hoje</div><div class="u-card"><b style="font-size:24px">${today.filter((t) => t.done).length}</b> <span class="u-muted">de ${today.length} feitas</span></div>
+            <div class="u-card"><div class="u-lbl">Para hoje</div>${today.length ? today.map(row).join('') : '<div class="u-muted">Nada para hoje.</div>'}</div>
+            <div style="flex:1"></div>${B(`<span class="ib c">${ic('plus', 'sm')}Nova tarefa</span>`, 'new')}`;
+        },
+        'Lista': () => `<div class="u-h">Todas</div><div class="u-card">${st.tasks.length ? st.tasks.map(row).join('') : '<div class="u-muted">Sem tarefas.</div>'}</div>`,
+        'Ajustes': () => `<div class="u-h">Ajustes</div><div class="u-card"><div class="u-lbl">Seus dados</div>${B(`<span class="ib c">${ic('file-down', 'sm')}Exportar JSON</span>`, 'export', 'sec')}</div>`,
+      };
+      const layerBody = () => {
+        const dr = st.ui.draft;
+        return `<div class="u-h">Nova tarefa</div>
+          <label class="u-field"><small>Título</small><input class="pin" data-in="title" maxlength="80" placeholder="o que precisa ser feito?" value="${esc(dr.title)}"></label>
+          <div><div class="u-lbl">Prioridade</div><div class="chips">${PRIOS.map((p, i) => `<span class="chip${dr.prio === i ? ' sel' : ''}"${A('prio', i)}>${p}</span>`).join('')}</div></div>
+          <div><div class="u-lbl">Prazo</div><div class="chips">${['Hoje', 'Amanhã'].map((p, i) => `<span class="chip${dr.when === i ? ' sel' : ''}"${A('when', i)}>${p}</span>`).join('')}</div></div>
+          <div style="flex:1"></div><div class="u-row" style="gap:6px"><div class="u-btn ghost"${A('close')}>Cancelar</div><div style="flex:2" id="liveBtn">${saveBtn()}</div></div>`;
+      };
+
+      let toastTimer = null, undoFn = null;
+      const toast = (t, undo) => { st.ui.toast = t; undoFn = undo || null; clearTimeout(toastTimer); toastTimer = setTimeout(() => { st.ui.toast = null; undoFn = null; render(); }, 5000); };
+      function render() {
+        const el = document.getElementById('protoDevice');
+        if (!el) return;
+        const D = DEVICES[st.device] || DEVICES.phone;
+        const overlay = (st.ui.layer ? layer(st.device, layerBody(), A('close')) : '') + (st.ui.toast ? `<div class="toast"><span>${esc(st.ui.toast)}</span>${undoFn ? `<b${A('undo')}>Desfazer</b>` : ''}</div>` : '');
+        const now = new Date();
+        const html = frame(st.device, VIEWS[st.ui.tab](), { nav: { items: Object.keys(VIEWS).map((k) => [k, NAVI[k]]), on: st.ui.tab, act: 'tab' }, overlay, brand: PROTO.brand, url: 'app.exemplo.com/' + st.ui.tab.toLowerCase(), time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, size: D.proto, sample: false });
+        const tmp = document.createElement('div'); tmp.innerHTML = html;
+        const fresh = tmp.firstElementChild;
+        el.replaceWith(Object.assign(fresh, { id: 'protoDevice' }));
+        fresh.style.setProperty('--ph', D.proto[1] + 'px');
+        const sel = document.getElementById('protoDeviceSel'); if (sel) sel.value = st.device;
+        document.getElementById('protoToday').textContent = st.today.split('-').reverse().join('/');
+        document.getElementById('protoState').textContent = `${st.tasks.length} tarefas · ${st.tasks.filter((t) => t.done).length} feitas`;
+        save();
+      }
+      const ACT = {
+        tab(v) { st.ui.tab = v; st.ui.layer = null; },
+        new() { st.ui.draft = { title: '', prio: 1, when: 0 }; st.ui.layer = 'nova'; },
+        close() { st.ui.layer = null; },
+        prio(v) { st.ui.draft.prio = Number(v); },
+        when(v) { st.ui.draft.when = Number(v); },
+        save() {
+          if (!draftOk()) return;
+          const dr = st.ui.draft, t = { id: Date.now().toString(36), title: dr.title.trim().slice(0, 80), prio: dr.prio, due: add(st.today, dr.when), done: false };
+          st.tasks.unshift(t); st.ui.layer = null;
+          toast('Tarefa criada', () => { st.tasks = st.tasks.filter((x) => x.id !== t.id); });
+        },
+        toggle(id) { const t = st.tasks.find((x) => x.id === id); if (!t) return; t.done = !t.done; if (t.done) toast('Concluída', () => { t.done = false; }); },
+        undo() { if (undoFn) undoFn(); undoFn = null; st.ui.toast = null; },
+        export() { const url = URL.createObjectURL(new Blob([JSON.stringify({ tasks: st.tasks }, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'exemplo.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); },
+      };
+      function seed() {
+        const keep = st.device; st = fresh(); st.device = keep;
+        st.tasks = [
+          { id: 'a', title: 'Revisar proposta', prio: 2, due: st.today, done: false },
+          { id: 'b', title: 'Enviar relatório', prio: 1, due: st.today, done: true },
+          { id: 'c', title: 'Planejar semana', prio: 0, due: add(st.today, 1), done: false },
+        ];
+      }
+      function init() {
+        const root = document.getElementById('proto');
+        root.addEventListener('click', (e) => {
+          const el = e.target.closest('[data-act]');
+          if (el && root.contains(el)) { const fn = ACT[el.dataset.act]; if (fn) { fn(el.dataset.v, el); render(); } return; }
+          const c = e.target.closest('[data-ctl]'); if (!c) return;
+          const k = c.dataset.ctl;
+          if (k === 'day') st.today = add(st.today, 1);
+          if (k === 'back') st.today = add(st.today, -1);
+          if (k === 'now') st.today = d2s(new Date());
+          if (k === 'seed') seed();
+          if (k === 'reset') { const keep = st.device; st = fresh(); st.device = keep; }
+          render();
+        });
+        root.addEventListener('input', (e) => {
+          if (e.target.dataset.in === 'title') { st.ui.draft.title = e.target.value.slice(0, 80); const live = document.getElementById('liveBtn'); if (live) live.innerHTML = saveBtn(); save(); }
+        });
+        root.addEventListener('change', (e) => { if (e.target.id === 'protoDeviceSel') { st.device = e.target.value; render(); } });
+      }
+      return { init, render, open() { document.getElementById('proto').classList.add('open'); document.body.classList.add('proto-on'); render(); }, close() { document.getElementById('proto').classList.remove('open'); document.body.classList.remove('proto-on'); } };
+    })();
+    P.init();
+    function showView(v) {
+      v === 'proto' ? P.open() : P.close();
+      document.getElementById('tabProto').classList.toggle('on', v === 'proto');
+      document.getElementById('tabCanvas').classList.toggle('on', v !== 'proto');
+      history.replaceState(null, '', v === 'proto' ? '#prototipo' : location.pathname + location.search);
+    }
+    function closePrototype() { showView('canvas'); }  // o motor chama no Esc
+    if (location.hash === '#prototipo') showView('proto');
+    /* ---------- Canvas livre 2D (figma-canvas-html) ----------
+       Mundo = #canvasStage. Filhos diretos são posicionados com left/top (px).
+       Filhos com data-col="a|b|…" são empilhados na coluna pela altura real.
+       Nitidez: transform 2D (translate + scale), sem camada 3D nem will-change no mundo,
+       pan arredondado ao assentar. */
+    let zoom = 1, panX = 0, panY = 0;
+    let targetZoom = 1, targetPanX = 0, targetPanY = 0;
+    let isPanning = false, startX = 0, startY = 0;
+    let animId = null, lastTime = 0;
+    let isFixedMode = false;
+
+    const stage = document.getElementById("canvasStage");
+    const zoomLabel = document.getElementById("zoomLabel");
+    const protoEl = document.getElementById("proto"); // opcional
+    const navEl = document.getElementById("canvasNav"); // opcional
+    const NAV_W = navEl ? 230 : 0;
+    const MIN_Z = 0.1, MAX_Z = 2.5, COL_GAP = 140;
+
+    function clampZoom(z) { return Math.min(MAX_Z, Math.max(MIN_Z, z)); }
+    function protoOpen() { return !!(protoEl && protoEl.classList.contains("open")); }
+
+    /* posição em coordenadas do mundo (independe do zoom) */
+    function rectOf(el) {
+      let x = 0, y = 0, n = el;
+      while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    }
+    function worldBounds() {
+      let w = 0, h = 0;
+      for (const el of stage.children) {
+        if (el.classList.contains("links")) continue;
+        w = Math.max(w, el.offsetLeft + el.offsetWidth);
+        h = Math.max(h, el.offsetTop + el.offsetHeight);
+      }
+      return { x: 0, y: 0, w, h };
+    }
+
+    /* empilha [data-col] pela altura real; a coluna começa no top do 1º item */
+    function layoutWorld() {
+      const tops = {};
+      stage.querySelectorAll(":scope > [data-col]").forEach((el) => {
+        const c = el.dataset.col;
+        const y = tops[c] ?? (parseFloat(el.style.top) || 0);
+        el.style.top = y + "px";
+        tops[c] = y + el.offsetHeight + COL_GAP;
+      });
+      const b = worldBounds();
+      stage.style.width = b.w + "px";
+      stage.style.height = b.h + "px";
+    }
+
+    function renderTransform() {
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.body.style.backgroundPosition = `${panX}px ${panY}px`;
+      const grid = Math.max(10, 20 * zoom);
+      document.body.style.backgroundSize = `${grid}px ${grid}px`;
+      if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    function startAnimation() {
+      if (animId) return;
+      lastTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const ease = 1 - Math.exp(-18 * dt);
+        panX += (targetPanX - panX) * ease;
+        panY += (targetPanY - panY) * ease;
+        zoom += (targetZoom - zoom) * ease;
+        const settled =
+          Math.abs(targetPanX - panX) < 0.05 &&
+          Math.abs(targetPanY - panY) < 0.05 &&
+          Math.abs(targetZoom - zoom) < 0.0005;
+        if (settled) {
+          panX = targetPanX = Math.round(targetPanX);
+          panY = targetPanY = Math.round(targetPanY);
+          zoom = targetZoom;
+          renderTransform(); animId = null; return;
+        }
+        renderTransform();
+        animId = requestAnimationFrame(tick);
+      };
+      animId = requestAnimationFrame(tick);
+    }
+
+    /* destino da câmera; snap = sem animação (usado na abertura) */
+    function goTo(z, x, y, snap = false) {
+      targetZoom = clampZoom(z); targetPanX = Math.round(x); targetPanY = Math.round(y);
+      if (snap) { zoom = targetZoom; panX = targetPanX; panY = targetPanY; renderTransform(); return; }
+      startAnimation();
+    }
+
+    function zoomAt(nextZoom, clientX = NAV_W + (window.innerWidth - NAV_W) / 2, clientY = window.innerHeight / 2) {
+      const clamped = clampZoom(nextZoom);
+      const ratio = clamped / targetZoom;
+      targetPanX = clientX - (clientX - targetPanX) * ratio;
+      targetPanY = clientY - (clientY - targetPanY) * ratio;
+      targetZoom = clamped;
+      startAnimation();
+    }
+    function setZoom(next) { zoomAt(next); }
+
+    /* enquadra um retângulo do mundo nos dois eixos, descontando o painel fixo */
+    function fitRect(r, maxZ = 1, pad = 60, snap = false) {
+      const vw = window.innerWidth - NAV_W, vh = window.innerHeight;
+      const z = clampZoom(Math.min(maxZ, (vw - pad * 2) / r.w, (vh - pad * 2) / r.h));
+      goTo(z, NAV_W + (vw - r.w * z) / 2 - r.x * z, (vh - r.h * z) / 2 - r.y * z, snap);
+    }
+    function fitScreen(snap = false) {
+      if (isFixedMode) return window.scrollTo({ top: 0, behavior: "smooth" });
+      fitRect(worldBounds(), 1, 40, snap);
+    }
+    const fitAll = fitScreen;
+    function resetCanvas() { goTo(1, NAV_W + 40, 40); }
+
+    function jumpTo(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (isFixedMode) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const r = rectOf(el), vw = window.innerWidth - NAV_W, vh = window.innerHeight;
+      const z = clampZoom(Math.min(1, (vw - 120) / r.w));
+      // mais alto que a tela: encaixa pela largura e alinha no topo
+      if (r.h * z > vh - 120) return goTo(z, NAV_W + (vw - r.w * z) / 2 - r.x * z, 60 - r.y * z);
+      fitRect(r);
+    }
+    function jumpToGroup(ids) {
+      if (isFixedMode) return jumpTo(ids[0]);
+      let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
+      ids.forEach((i) => {
+        const el = document.getElementById(i); if (!el) return;
+        const r = rectOf(el);
+        x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
+      });
+      fitRect({ x: x0, y: y0 - 60, w: x1 - x0, h: y1 - y0 + 60 });
+    }
+
+    /* Fixo = modo leitura: rolagem nativa a 100%, texto selecionável */
+    function toggleLayoutMode() {
+      isFixedMode = !isFixedMode;
+      document.body.classList.toggle("fixed-mode", isFixedMode);
+      const btn = document.getElementById("modeBtn");
+      if (btn) btn.textContent = isFixedMode ? "Solto" : "Fixo";
+      if (isFixedMode) { document.body.style.backgroundPosition = ""; document.body.style.backgroundSize = ""; }
+      else fitScreen();
+    }
+
+    /* painel de navegação montado a partir de [data-nav] (e data-group="id id" para grupos) */
+    function buildNav() {
+      if (!navEl) return;
+      navEl.textContent = "";
+      const t = document.createElement("div"); t.className = "t"; t.textContent = navEl.dataset.title || "Canvas";
+      const add = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.addEventListener("click", fn); navEl.appendChild(b); };
+      navEl.appendChild(t);
+      add("Visão geral", () => fitScreen());
+      document.querySelectorAll("[data-nav]").forEach((el) => {
+        const group = el.dataset.group;
+        add(el.dataset.nav, group ? () => jumpToGroup(group.split(/\s+/)) : () => jumpTo(el.id));
+      });
+    }
+
+    window.addEventListener("mousedown", (e) => {
+      if (isFixedMode || protoOpen()) return;
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.button === 1) e.preventDefault();
+      if (e.button === 0 && e.target.closest("button, a, input, textarea, select, .hot, .canvas-nav, .figma-bar")) return;
+      if (animId) { cancelAnimationFrame(animId); animId = null; }
+      targetPanX = panX; targetPanY = panY; targetZoom = zoom;
+      isPanning = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+      stage.classList.add("panning");
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isPanning) return;
+      targetPanX = panX = e.clientX - startX;
+      targetPanY = panY = e.clientY - startY;
+      renderTransform();
+    });
+    function stopPan() {
+      if (!isPanning) return;
+      isPanning = false; stage.classList.remove("panning");
+      panX = targetPanX = Math.round(panX); panY = targetPanY = Math.round(panY); renderTransform();
+    }
+    window.addEventListener("mouseup", stopPan);
+    window.addEventListener("blur", stopPan);
+
+    window.addEventListener("wheel", (e) => {
+      if (isFixedMode || protoOpen()) return;
+      e.preventDefault();
+      const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const dx = e.deltaX * mult;
+      const dy = e.deltaY * mult;
+      if (e.ctrlKey || e.metaKey) {
+        zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
+      } else if (e.shiftKey && dx === 0) {
+        targetPanX -= dy; startAnimation();
+      } else {
+        targetPanX -= dx; targetPanY -= dy; startAnimation();
+      }
+    }, { passive: false });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && typeof closePrototype === "function") closePrototype();
+      if ((e.metaKey || e.ctrlKey) && e.key === "0") { e.preventDefault(); fitScreen(); }
+      if (e.shiftKey && e.key === "!") fitScreen(); // Shift+1, como no Figma
+    });
+
+    /* ordem: navegação → layout → conexões (drawLinks, se existir) → enquadramento.
+       Roda no load para medir alturas já com fontes carregadas. Não re-enquadra no resize. */
+    window.addEventListener("load", () => {
+      buildNav();
+      layoutWorld();
+      if (typeof drawLinks === "function") drawLinks();
+      fitScreen(true);
+    });
+</script>
+</body>
+</html>

@@ -2,13 +2,17 @@
 
 Uma **releitura aberta dos Artifacts em formato Canvas do Claude**, pensada para quem adora explorar arquiteturas, fluxos e blueprints visuais interativos — mas quer gerar esse mesmo formato em **qualquer modelo de linguagem** (Gemini, GPT/Codex, modelos locais via Ollama ou qualquer agente de código), sem depender do Claude para isso.
 
-Tudo sai em um único arquivo `.html` autônomo, com grid pontilhado estilo Figma, pan livre com o mouse/trackpad, zoom exponencial suave, navegação rápida por seções, setas SVG e **múltiplos Design Systems** (light, dark e editoriais).
+Tudo sai em um único arquivo `.html` autônomo: um **mundo 2D livre** com grid pontilhado estilo Figma, pan com mouse/trackpad, zoom exponencial suave em direção ao cursor, painel fixo de navegação, setas SVG, **fluxos contados em telas**, **protótipo navegável** em qualquer dispositivo e **múltiplos Design Systems** (light, dark e editoriais).
 
 ---
 
 ## O que esta skill entrega
 
-- **Canvas interativo infinito:** arraste para qualquer direção, dê zoom suave (`Ctrl/Cmd + scroll` ou botões `−`/`+`/`Fit`/`Reset`) e navegue por âncoras entre seções.
+- **Canvas livre 2D:** blocos posicionados no espaço (sem coluna fixa), colunas que empilham pela altura (`data-col`), painel de navegação montado sozinho (`data-nav`), zoom suave (`Ctrl/Cmd + scroll`, pinça ou `−`/`+`/`Fit`/`Reset`) e modo **Fixo** para leitura com rolagem nativa. Texto nítido em qualquer zoom.
+- **Frame de dispositivo genérico:** `phone`, `tablet`, `browser`, `desktop`, `watch` ou `none`, escolhido conforme o produto (app mobile, SaaS/admin, etc.). Navegação vira tabbar ou sidebar e a camada vira sheet ou modal automaticamente.
+- **Fluxos em tela:** cada fluxo é uma tira de telas no estado real de cada passo, com o toque destacado, a ação na seta e a regra na legenda.
+- **Protótipo navegável:** aba `▶ Protótipo` com app clicável, estado salvo no navegador, painel de simulação (avançar dia, dados de exemplo, trocar dispositivo) e link direto `#prototipo`.
+- **Ícones Lucide inline** (offline, licença ISC), sempre com rótulo.
 - **Design Systems variados e aleatórios em `themes/`** (sem vínculo com nenhuma marca; o agente prioriza o magenta ou sorteia entre os estilos):
   - `editorial-magenta` *(prioritário/default — claro vibrante em magenta e azul profundo)*
   - `warm-editorial` *(papel creme com coral e violeta)*
@@ -18,8 +22,10 @@ Tudo sai em um único arquivo `.html` autônomo, com grid pontilhado estilo Figm
   - `emerald-light` *(branco puro com esmeralda)*
 - **Zero dependências de runtime:** HTML + CSS + JS puros — abre direto no navegador via `file://` sem build, npm ou servidor.
 - **Agnóstica de modelo:** funciona em qualquer CLI/IDE/agente compatível com Agent Skills (`SKILL.md`).
+- **Template base em `templates/canvas-base.html`:** ponto de partida com motor, frame de dispositivo, fluxos em tela, protótipo e ícones.
 - **Exemplos prontos em `examples/`:**
   - `examples/blueprint-produto-prototipo.html` — *Blueprint completo de Produto & Arquitetura* com Hero editorial, Service Blueprint (`Cliente vê → Sistema faz → Garantia`), Wireflow com **protótipo navegável**, Máquina de Estados, Regras Críticas, Diagrama ER e Roadmap.
+  - `examples/prototipo-navegavel.html` — protótipo navegável de um painel web (sidebar, formulário em modal) com seletor de dispositivo.
   - `examples/fluxo-simples.html` — fluxo enxuto de demonstração.
 
 ---
@@ -54,6 +60,10 @@ Peça para o seu agente montar um diagrama, arquitetura ou fluxo visual invocand
 
 ```text
 /figma-canvas-html Faz um mapa de microserviços em dark mode.
+```
+
+```text
+/figma-canvas-html Desenha as telas e os fluxos do meu painel admin e coloca um protótipo navegável.
 ```
 
 *(No Codex ou ferramentas que usam `$`: `$figma-canvas-html ...`)*

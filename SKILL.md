@@ -1,13 +1,17 @@
 ---
 name: figma-canvas-html
-description: Gera artefatos HTML interativos no formato de canvas estilo Figma (grid pontilhado, pan em todas as direções, zoom exponencial suave, navegação por seções e diagramas SVG) com múltiplos Design Systems (light, dark e editoriais). Use quando o usuário pedir um artefato HTML visual, blueprint, diagrama, fluxo ou canvas interativo.
+description: Gera artefatos HTML interativos no formato de canvas livre estilo Figma (mundo 2D com grid pontilhado, pan em todas as direções, zoom exponencial suave em direção ao cursor, painel de navegação fixo, diagramas SVG, fluxos contados em telas e protótipo navegável em qualquer dispositivo) com múltiplos Design Systems (light, dark e editoriais). Use quando o usuário pedir um artefato HTML visual, blueprint, diagrama, fluxo, mockup de telas, protótipo clicável ou canvas interativo.
 ---
 
 # Figma Canvas HTML
 
 Use este padrão sempre que criar um artefato HTML visual e interativo (arquiteturas, fluxos, blueprints, mapas de sistema ou mockups) em um único arquivo `.html` 100% offline/portável (`file://`).
 
-> **Template de referência completo:** consulte `examples/blueprint-produto-prototipo.html` sempre que precisar ver a implementação integral deste modelo em ação.
+**O canvas é um mundo 2D livre, não uma página.** Nada de coluna fixa centralizada com seções empilhadas: cada bloco (capa, telas, fluxos, diagramas, notas) é posicionado no espaço e o usuário navega por pan, zoom e um painel fixo de navegação.
+
+> **Ponto de partida obrigatório:** copie `templates/canvas-base.html` (motor do mundo livre + frame de dispositivo + fluxos em tela + protótipo navegável + ícones inline), troque os tokens pelos do tema e substitua o conteúdo de exemplo.
+>
+> **Referências completas:** `examples/blueprint-produto-prototipo.html` (blueprint de produto e arquitetura com modal de protótipo), `examples/prototipo-navegavel.html` (protótipo navegável em device `browser` com seletor de dispositivo) e `examples/fluxo-simples.html` (fluxo enxuto).
 
 ---
 
@@ -30,7 +34,14 @@ Antes de gerar o HTML, leia e aplique um dos temas da pasta `themes/` desta skil
 
 ## 2. Os 5 Pilares Estruturais (Padrão Obrigatório)
 
-Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>` soltos. Siga estas 5 regras estruturais:
+Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>` soltos. Siga estas regras estruturais:
+
+0. **Mundo 2D livre (`#canvasStage`):**
+   - Filhos diretos do mundo são blocos absolutos com `left`/`top` em px. Distribua no espaço (capa no canto, jornada de telas, fluxos à direita, modelo/regras abaixo), sem largura fixa de página.
+   - Blocos com `data-col="a|b|…"` empilham na mesma coluna pela altura real medida (a coluna começa no `top` do primeiro item). Use para listas de boards de altura variável.
+   - `data-nav="Rótulo"` coloca o bloco no painel fixo `#canvasNav` (montado sozinho). `data-group="id1 id2"` faz o botão enquadrar um grupo.
+   - Setas entre blocos distantes: desenhe numa função `drawLinks()` com `rectOf()` (coordenadas do mundo). O motor chama `drawLinks` depois do layout. Dentro de um bloco, continue usando `.conn` no grid (pilar 1).
+   - Modo **Fixo** = leitura com rolagem nativa (100%, texto selecionável). Atalhos: `⌘/Ctrl+0` e `Shift+1` encaixam, clique do meio move.
 
 1. **Setas dentro do próprio CSS Grid (`.conn`) — PROIBIDO `<svg position: absolute>` com coordenadas fixas:**
    - Em vez de sobrepor um `<svg>` gigante com `x1/y1` fixos que desalinha quando o texto quebra linha, intercale os blocos com colunas conectoras dedicadas (`grid-template-columns: 1fr 36px 1fr 36px 1fr...`) contendo `.conn` com `<svg viewBox="0 0 36 14">` centralizado via Flexbox.
@@ -52,8 +63,9 @@ Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>`
    - **Regras críticas & provas (`.rules` + `.rule-kv` + `.test-pass`):** o que exige + implementação concreta + selo do teste que comprova.
    - **Diagrama ER de banco de dados (`.er` + `.tbl`):** cabeçalho `.tbl-h` e linhas `.tbl-r` monoespaçadas com badges tipados `.k.pk`, `.k.fk`, `.k.uq`, `.k.ck`.
    - **Roadmap modular (`.roadmap` + `.mod`):** card escuro sólido `.mod.core` destacando o núcleo entregue contra os cards claros dos módulos opcionais.
-5. **Protótipo navegável com estado vivo (`.proto`):**
-   - Os elementos `.hot` das telas no canvas e o botão `▶ Protótipo` da `.figma-bar` abrem um player modal centralizado (`.proto`, fechável com `Esc` ou clique fora) com funções de tela (`SCREENS`), variáveis reais de estado (ex.: saldo, idempotência, `contenteditable="true"`) e barra de etapas (`.proto-steps`).
+5. **Protótipo navegável com estado vivo:** dois formatos, escolha um por artefato (ambos usam `#proto`, que o motor respeita via `protoOpen()`):
+   - **Modal de etapas (`.proto`):** os `.hot` das telas e o botão `▶ Protótipo` abrem um player modal com `SCREENS`, estado real e barra `.proto-steps`. Bom para demonstrar um roteiro fixo (ver `examples/blueprint-produto-prototipo.html`).
+   - **Aba navegável (`#proto` em tela cheia):** app clicável de verdade, com navegação livre e estado persistente. Ver seção 6.
 6. **Nitidez vetorial em qualquer zoom (proibido borrar texto):**
    - Nunca use `will-change: transform` em `.canvas-stage`, `translate3d(...)` na função `renderTransform()` ou `backdrop-filter: blur(...)` em `.frame` / `.diagram-frame` dentro do canvas escalado (isso congela a camada em bitmap e embaça o texto ao dar zoom). Use sempre `translate(${panX}px, ${panY}px) scale(${zoom})` 2D e arredonde `panX`/`panY` com `Math.round` ao assentar a animação (`settled`).
 7. **Blindagem de ícones e bolinhas numeradas (`.ico`, `.bp-step-num`):**
@@ -62,6 +74,8 @@ Evite criar diagramas com cards genéricos iguais (`h3 + p`) ligados por `<svg>`
 ---
 
 ## 3. CSS Base dos Componentes
+
+> O CSS do mundo livre (`.canvas-stage` absoluto, `.canvas-nav`, `.frame-label`, `.link-lbl`, modo Fixo) e o motor JS estão completos em `templates/canvas-base.html`. O bloco abaixo resume os componentes do documento.
 
 Aplique os tokens do tema escolhido em `:root` e utilize esta estrutura base para o canvas e os blocos:
 
@@ -79,18 +93,12 @@ body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
-body.fixed-mode { overflow: auto; height: auto; background-position: 0 0 !important; background-size: 20px 20px !important; }
-body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; cursor: default; user-select: text; }
-
-.canvas-stage {
-  position: relative;
-  width: 1440px;
-  padding: 40px 48px 140px;
-  transform-origin: 0 0;
-  cursor: grab;
-  user-select: none;
-}
+/* Mundo livre: o stage é absoluto e cada filho direto também (left/top em px) */
+.canvas-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: grab; user-select: none; }
 .canvas-stage.panning { cursor: grabbing; }
+.canvas-stage > * { position: absolute; }
+body.fixed-mode { overflow: auto; height: auto; }
+body.fixed-mode .canvas-stage { transform: none !important; left: 250px; top: 24px; cursor: default; user-select: text; }
 
 /* Hero, Cabeçalho de Seção, Frame e Conectores */
 .hero { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 36px 40px 32px; box-shadow: var(--shadow-md); position: relative; overflow: hidden; }
@@ -154,153 +162,84 @@ body.fixed-mode .canvas-stage { transform: none !important; margin: 0 auto; curs
 
 ---
 
-## 4. Script Completo: Pan, Zoom, Modo Fixo/Solto e Protótipo Navegável
+## 4. Motor do canvas (copie do template)
 
-Use exatamente este loop com amortecimento exponencial independente de FPS (otimizado para mouse e trackpad), trava do canvas enquanto o modal `.proto` estiver aberto e `jumpTo()` proporcional ao `targetZoom`:
+Copie o bloco `/* ---------- Canvas livre 2D ---------- */` do `<script>` de `templates/canvas-base.html` sem alterar. Ele entrega:
 
-```js
-let zoom = 1, panX = 0, panY = 0;
-let targetZoom = 1, targetPanX = 0, targetPanY = 0;
-let isPanning = false, startX = 0, startY = 0;
-let animId = null, lastTime = 0;
-let isFixedMode = false;
+| Função | O que faz |
+|---|---|
+| `fitScreen()` / `fitAll()` | Enquadra todo o mundo, descontando o painel de navegação |
+| `jumpTo(id)` / `jumpToGroup([ids])` | Enquadra um bloco ou grupo nos dois eixos |
+| `setZoom(z)` / `resetCanvas()` | Zoom pelo centro / volta a 100% |
+| `toggleLayoutMode()` | Alterna Solto ↔ Fixo (botão `#modeBtn`) |
+| `rectOf(el)` / `worldBounds()` | Coordenadas no mundo, independentes do zoom |
+| `layoutWorld()` / `buildNav()` | Empilha `[data-col]` / monta o painel por `[data-nav]` |
+| `goTo(z, x, y, snap)` | Câmera; `snap=true` sem animação |
 
-const stage = document.getElementById("canvasStage");
-const zoomLabel = document.getElementById("zoomLabel");
-const protoEl = document.getElementById("proto");
+Comportamento: amortecimento exponencial independente de FPS, zoom em direção ao cursor (`Ctrl/Cmd + scroll` ou pinça), scroll move, `Shift + scroll` move na horizontal, clique do meio move, `Esc` chama `closePrototype()` se existir. Inicialização no `load`: `buildNav → layoutWorld → drawLinks → fitScreen(true)`. Não re-enquadre no `resize`.
 
-function clampZoom(z) { return Math.min(2.5, Math.max(0.35, z)); }
+Ordem do `<script>`: ícones → helpers de frame → conteúdo (`renderJourney()`, `renderFlows()`) → protótipo → motor. O DOM dos blocos precisa existir antes do `load`.
 
-function renderTransform() {
-  stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-  document.body.style.backgroundPosition = `${panX}px ${panY}px`;
-  const grid = Math.max(10, 20 * zoom);
-  document.body.style.backgroundSize = `${grid}px ${grid}px`;
-  if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
-}
+---
 
-function startAnimation() {
-  if (animId) return;
-  lastTime = performance.now();
-  const tick = (now) => {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    const ease = 1 - Math.exp(-18 * dt);
-    panX += (targetPanX - panX) * ease;
-    panY += (targetPanY - panY) * ease;
-    zoom += (targetZoom - zoom) * ease;
-    const settled =
-      Math.abs(targetPanX - panX) < 0.05 &&
-      Math.abs(targetPanY - panY) < 0.05 &&
-      Math.abs(targetZoom - zoom) < 0.0005;
-    if (settled) {
-      panX = targetPanX = Math.round(targetPanX);
-      panY = targetPanY = Math.round(targetPanY);
-      zoom = targetZoom;
-      renderTransform(); animId = null; return;
-    }
-    renderTransform();
-    animId = requestAnimationFrame(tick);
-  };
-  animId = requestAnimationFrame(tick);
-}
+## 5. Frame de dispositivo (`.device[data-device]`)
 
-function zoomAt(nextZoom, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
-  const clamped = clampZoom(nextZoom);
-  const ratio = clamped / targetZoom;
-  targetPanX = clientX - (clientX - targetPanX) * ratio;
-  targetPanY = clientY - (clientY - targetPanY) * ratio;
-  targetZoom = clamped;
-  startAnimation();
-}
-function setZoom(next) { zoomAt(next); }
+**Escolha o frame conforme o pedido do usuário**: app mobile → `phone`; app de tablet → `tablet`; site, SaaS, painel admin, backoffice → `browser`; app nativo de computador → `desktop`; relógio → `watch`; componente solto, e-mail, widget → `none`. Se não estiver claro, infira pelo produto descrito ou pergunte. Celular é só um caso, não o padrão.
 
-function resetCanvas() {
-  targetZoom = 1;
-  targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
-  targetPanY = 0;
-  startAnimation();
-}
+| `data-device` | Tamanho no canvas | Cromo | Navegação | Camada (sheet/modal) |
+|---|---|---|---|---|
+| `phone` | 280 × 580 | statusbar + homebar | tabbar inferior | sheet de baixo |
+| `tablet` | 560 × 720 | statusbar + homebar | tabbar inferior | sheet de baixo |
+| `browser` | 880 × 540 | barra com semáforo + endereço | sidebar | modal central |
+| `desktop` | 880 × 540 | barra de título | sidebar | modal central |
+| `watch` | 200 × 236 | moldura redonda | nenhuma | — |
+| `none` | 360 × livre | borda simples | nenhuma | — |
 
-function fitScreen(canvasWidth = 1440) {
-  const ratio = Math.min(1, (window.innerWidth - 48) / canvasWidth);
-  targetZoom = Math.max(0.35, ratio);
-  targetPanX = (window.innerWidth - canvasWidth * targetZoom) / 2;
-  targetPanY = 16;
-  startAnimation();
-}
+- Gere tudo com `frame(device, corpo, { nav: { items: [[rótulo, ícone], …], on, act? }, overlay, url, title, brand, size })` e `layer(device, corpo)` (sheet no mobile, modal no web). As medidas vêm de `DEVICES` e viram `--dw/--dh` no elemento; não fixe larguras no CSS dos passos.
+- Telas de produto usam os tokens `--ui-*` (escuro por padrão), separadas visualmente do documento (pilar 3). `.phone` existe só como alias de compatibilidade.
+- Escreva as telas como funções que recebem o device (`SCREEN.lista(dv, estado)`): o mesmo conteúdo serve para celular, tablet ou web.
 
-function jumpTo(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  if (isFixedMode) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  const z = targetZoom;
-  targetPanX = (window.innerWidth - stage.offsetWidth * z) / 2;
-  targetPanY = -(el.offsetTop - 24) * z;
-  startAnimation();
-}
+---
 
-function toggleLayoutMode() {
-  isFixedMode = !isFixedMode;
-  document.body.classList.toggle("fixed-mode", isFixedMode);
-  const btn = document.getElementById("modeBtn");
-  if (btn) btn.textContent = isFixedMode ? "Solto" : "Fixo";
-  if (!isFixedMode) fitScreen();
-}
+## 6. Fluxos em tela (`.flowb`)
 
-window.addEventListener("mousedown", (e) => {
-  if (isFixedMode || (protoEl && protoEl.classList.contains("open"))) return;
-  if (e.button !== 0 && e.button !== 1) return;
-  if (e.button === 1) e.preventDefault();
-  if (e.button === 0 && e.target.closest("button, a, input, textarea, select, .hot")) return;
-  if (animId) { cancelAnimationFrame(animId); animId = null; }
-  targetPanX = panX; targetPanY = panY; targetZoom = zoom;
-  isPanning = true;
-  startX = e.clientX - panX;
-  startY = e.clientY - panY;
-  stage.classList.add("panning");
-});
-window.addEventListener("mousemove", (e) => {
-  if (!isPanning) return;
-  targetPanX = panX = e.clientX - startX;
-  targetPanY = panY = e.clientY - startY;
-  renderTransform();
-});
-function stopPan() { if (!isPanning) return; isPanning = false; stage.classList.remove("panning"); }
-window.addEventListener("mouseup", stopPan);
-window.addEventListener("blur", stopPan);
+Prefira contar fluxos de produto como **tira de telas** em vez de caixas e setas: cada passo mostra o frame no estado real daquele momento.
 
-window.addEventListener("wheel", (e) => {
-  if (isFixedMode || (protoEl && protoEl.classList.contains("open"))) return;
-  e.preventDefault();
-  const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-  const dx = e.deltaX * mult;
-  const dy = e.deltaY * mult;
-  if (e.ctrlKey || e.metaKey) {
-    zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
-  } else if (e.shiftKey && dx === 0) {
-    targetPanX -= dy; startAnimation();
-  } else {
-    targetPanX -= dx; targetPanY -= dy; startAnimation();
-  }
-}, { passive: false });
+- **Estrutura:** `.flowb` (board) → `.fh` (id + título + regra) → `.fg` (objetivo em 1 frase) → `.strip` com `.step` (número `.step-n`, frame, legenda `.cap` com título, explicação e `.rref`) intercalado por `.farrow` (seta com a ação em pílula).
+- **Toque destacado:** marque o elemento acionado no passo com a classe `tap` (contorno azul `--tap`). Um toque por passo.
+- **Dados:** `renderFlows(flows, anchorId)` com `{ id, col, left, top, nav, title, goal, rule?, device, steps: [{ s: (dv) => html, t, d, a?, r?, device? }] }`. O `device` é obrigatório no fluxo e pode ser sobrescrito por passo; a largura de cada passo e a altura da seta vêm do device.
+- Fluxos longos (> 6 passos): quebre em dois boards. Coloque os fluxos numa coluna `data-col` para empilharem pela altura.
+- Legenda explica a regra e o porquê, não descreve a tela ("o Salvar só liga com título", não "tela com botão verde").
 
-// Protótipo Navegável (SCREENS com estado vivo + Esc)
-function openPrototype(step) {
-  if (!protoEl) return;
-  protoEl.classList.add("open");
-  document.getElementById("protoCaption").textContent = CAPTIONS[step] || "";
-  document.querySelectorAll(".proto-steps button").forEach((b) => {
-    b.classList.toggle("active", b.dataset.p === String(step));
-  });
-  const body = document.getElementById("protoBody");
-  body.innerHTML = SCREENS[step]();
-  body.classList.remove("proto-fade");
-  void body.offsetWidth;
-  body.classList.add("proto-fade");
-}
-function closePrototype() { if (protoEl) protoEl.classList.remove("open"); }
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") closePrototype(); });
+---
 
-fitScreen();
-```
+## 7. Protótipo navegável (aba `▶ Protótipo`)
+
+Use quando o usuário quiser **simular o produto** (clicar, preencher, ver o estado mudar), não só ver telas.
+
+- **Estrutura:** abas fixas `.view-tabs` (Canvas | ▶ Protótipo) fora do mundo; overlay `#proto` com painel lateral `.proto-side` (controles de simulação: avançar dia, carregar exemplo, zerar, seletor de dispositivo, lista "o que testar") e o frame `#protoDevice`. `#prototipo` no hash abre direto; `Esc` ou a aba Canvas volta (`closePrototype()`).
+- **Estado:** um objeto `st` único, salvo em `localStorage` dentro de `try/catch` (o arquivo pode rodar num iframe sem storage). Chave própria por artefato.
+- **Render:** `render()` refaz o frame inteiro a partir do estado. Eventos por delegação em `[data-act]` (ações) e `[data-ctl]` (painel). Navegação via `nav.act` no `frame()`: tabbar no mobile, sidebar no web.
+- **Digitação:** no evento `input`, atualize o estado e apenas o `#liveBtn` (botão que depende do campo). Não re-renderize enquanto o usuário digita, senão o foco se perde.
+- **Feedback:** toast com "Desfazer" por 5 s para ações destrutivas ou de criação; botões desabilitados (`.off`) até o formulário ser válido.
+- **Regras do domínio:** replique só o necessário em JS puro e avise no painel que o protótipo segue as regras propostas.
+- **Dados:** sempre ilustrativos e fictícios. Nunca use dados pessoais, de saúde ou de clientes reais.
+
+---
+
+## 8. Ícones
+
+- Use **Lucide inline** por padrão (ou o icon set do Design System escolhido, se houver): objeto `ICONS` com o conteúdo interno de cada SVG + `ic(nome, classes)` que gera `<svg … stroke="currentColor" aria-hidden="true">`. Sem CDN: o arquivo precisa funcionar offline. Inclua só os ícones usados e mantenha o comentário de licença (Lucide, ISC).
+- Ícone sempre acompanha rótulo visível ou `aria-label`. Na navegação (tabbar e sidebar), ícone + texto, nunca só o ícone.
+- Nada de emoji como ícone de UI.
+
+---
+
+## 9. Checklist antes de entregar
+
+- [ ] Abre via `file://` sem rede; sem erros no console.
+- [ ] `Fit` enquadra tudo; nenhum bloco sobreposto; textos não cortados.
+- [ ] Nenhum `translate3d(`, `will-change:` ou `backdrop-filter` dentro do mundo escalado.
+- [ ] Device de cada tela e fluxo condiz com o produto pedido.
+- [ ] Protótipo: `#prototipo` abre direto, `Esc` volta, digitar não perde foco, recarregar mantém o estado.
+- [ ] Dados ilustrativos rotulados; nenhum dado pessoal real.

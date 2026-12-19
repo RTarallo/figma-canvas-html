@@ -344,12 +344,35 @@
       font-variant-numeric: tabular-nums;
       color: #E2E8F0;
     }
+      /* ---------- Canvas livre 2D (figma-canvas-html) ---------- */
+    html, body { height: 100%; }
+    body { overflow: hidden; }
+    .canvas-stage { position: absolute; left: 0; top: 0; width: auto; padding: 0; margin: 0; transform-origin: 0 0; cursor: grab; user-select: none; }
+    .canvas-stage.panning { cursor: grabbing; }
+    .canvas-stage > * { position: absolute; }
+    .canvas-stage > .section { margin: 0; }
+    .canvas-stage > .links { left: 0; top: 0; pointer-events: none; overflow: visible; }
+    .frame-label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--muted, #667085); white-space: nowrap; }
+    .frame-label b { color: var(--ink, #101828); font-size: 22px; letter-spacing: -0.02em; }
+    .link-lbl { position: absolute; transform: translate(-50%, -50%); background: var(--surface, #fff); border: 1px solid var(--line-strong, #D0D5DD); color: var(--muted, #475467); border-radius: 9999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+    /* painel fixo de navegação (fora do mundo escalado) */
+    .canvas-nav { position: fixed; top: 16px; left: 16px; z-index: 100; min-width: 180px; max-height: calc(100vh - 120px); overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px; background: color-mix(in srgb, var(--surface, #fff) 94%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line, #E4E7EC); border-radius: 14px; box-shadow: 0 8px 24px rgba(16, 24, 40, .08); }
+    .canvas-nav .t { font-size: 11px; font-weight: 700; color: var(--muted, #667085); letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px 6px; }
+    .canvas-nav button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 8px; font-weight: 600; font-size: 13px; font-family: inherit; color: var(--ink, #101828); cursor: pointer; }
+    .canvas-nav button:hover { background: color-mix(in srgb, var(--pink, #E63888) 12%, transparent); color: var(--pink, #E63888); }
+    .canvas-hint { position: fixed; right: 16px; bottom: 22px; z-index: 100; font-size: 11.5px; color: var(--muted, #667085); background: color-mix(in srgb, var(--surface, #fff) 92%, transparent); border: 1px solid var(--line, #E4E7EC); border-radius: 9999px; padding: 6px 12px; }
+    /* Fixo = modo leitura com rolagem nativa */
+    body.fixed-mode { overflow: auto; height: auto; }
+    body.fixed-mode .canvas-stage { transform: none !important; left: 250px; top: 24px; cursor: default; user-select: text; }
+    body.fixed-mode .canvas-hint { display: none; }
   </style>
 </head>
 <body>
+  <div class="canvas-nav" id="canvasNav" data-title="Fluxo simples"></div>
+  <div class="canvas-hint">arraste para mover · ⌘/Ctrl + scroll ou pinça para zoom · clique do meio também move</div>
   <div class="canvas-stage" id="canvasStage">
     <!-- Header -->
-    <section class="editorial-header" id="header">
+    <section class="editorial-header" id="header" data-nav="Capa" data-col="a" style="left:0;width:1208px">
       <div>
         <div class="eyebrow">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
@@ -381,7 +404,7 @@
     </section>
 
     <!-- Diagrama Principal -->
-    <section class="diagram-frame" id="fluxo">
+    <section class="diagram-frame" id="fluxo" data-nav="Fluxo" data-col="a" style="left:0;width:1208px">
       <div class="frame-title">
         <h2>Pipeline de Triagem & Resposta</h2>
         <span class="frame-badge">Editorial Magenta</span>
@@ -479,7 +502,7 @@
     </section>
 
     <!-- Detalhes de Interação -->
-    <section class="details-grid" id="detalhes">
+    <section class="details-grid" id="detalhes" data-nav="Detalhes" data-col="b" style="left:1360px;width:1208px">
       <div class="detail-card magenta">
         <h3>Scroll Suave no Mouse</h3>
         <p>Degraus discretos do scroll agora passam por amortecimento exponencial independente de FPS, eliminando saltos secos.</p>
@@ -497,7 +520,7 @@
 
   <!-- Barra Flutuante -->
   <div class="figma-bar">
-    <button onclick="fitScreen(1280)">Fit</button>
+    <button onclick="fitScreen()">Fit</button>
     <button onclick="setZoom(targetZoom / 1.15)">−</button>
     <span class="zoom-label" id="zoomLabel">100%</span>
     <button onclick="setZoom(targetZoom * 1.15)">+</button>
@@ -505,16 +528,55 @@
   </div>
 
   <script>
+    /* ---------- Canvas livre 2D (figma-canvas-html) ----------
+       Mundo = #canvasStage. Filhos diretos são posicionados com left/top (px).
+       Filhos com data-col="a|b|…" são empilhados na coluna pela altura real.
+       Nitidez: transform 2D (translate + scale), sem camada 3D nem will-change no mundo,
+       pan arredondado ao assentar. */
     let zoom = 1, panX = 0, panY = 0;
     let targetZoom = 1, targetPanX = 0, targetPanY = 0;
     let isPanning = false, startX = 0, startY = 0;
     let animId = null, lastTime = 0;
+    let isFixedMode = false;
 
     const stage = document.getElementById("canvasStage");
     const zoomLabel = document.getElementById("zoomLabel");
+    const protoEl = document.getElementById("proto"); // opcional
+    const navEl = document.getElementById("canvasNav"); // opcional
+    const NAV_W = navEl ? 230 : 0;
+    const MIN_Z = 0.1, MAX_Z = 2.5, COL_GAP = 140;
 
-    function clampZoom(z) {
-      return Math.min(2.5, Math.max(0.35, z));
+    function clampZoom(z) { return Math.min(MAX_Z, Math.max(MIN_Z, z)); }
+    function protoOpen() { return !!(protoEl && protoEl.classList.contains("open")); }
+
+    /* posição em coordenadas do mundo (independe do zoom) */
+    function rectOf(el) {
+      let x = 0, y = 0, n = el;
+      while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    }
+    function worldBounds() {
+      let w = 0, h = 0;
+      for (const el of stage.children) {
+        if (el.classList.contains("links")) continue;
+        w = Math.max(w, el.offsetLeft + el.offsetWidth);
+        h = Math.max(h, el.offsetTop + el.offsetHeight);
+      }
+      return { x: 0, y: 0, w, h };
+    }
+
+    /* empilha [data-col] pela altura real; a coluna começa no top do 1º item */
+    function layoutWorld() {
+      const tops = {};
+      stage.querySelectorAll(":scope > [data-col]").forEach((el) => {
+        const c = el.dataset.col;
+        const y = tops[c] ?? (parseFloat(el.style.top) || 0);
+        el.style.top = y + "px";
+        tops[c] = y + el.offsetHeight + COL_GAP;
+      });
+      const b = worldBounds();
+      stage.style.width = b.w + "px";
+      stage.style.height = b.h + "px";
     }
 
     function renderTransform() {
@@ -532,32 +594,33 @@
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
         const ease = 1 - Math.exp(-18 * dt);
-
         panX += (targetPanX - panX) * ease;
         panY += (targetPanY - panY) * ease;
         zoom += (targetZoom - zoom) * ease;
-
         const settled =
           Math.abs(targetPanX - panX) < 0.05 &&
           Math.abs(targetPanY - panY) < 0.05 &&
           Math.abs(targetZoom - zoom) < 0.0005;
-
         if (settled) {
           panX = targetPanX = Math.round(targetPanX);
           panY = targetPanY = Math.round(targetPanY);
           zoom = targetZoom;
-          renderTransform();
-          animId = null;
-          return;
+          renderTransform(); animId = null; return;
         }
-
         renderTransform();
         animId = requestAnimationFrame(tick);
       };
       animId = requestAnimationFrame(tick);
     }
 
-    function zoomAt(nextZoom, clientX = window.innerWidth / 2, clientY = window.innerHeight / 2) {
+    /* destino da câmera; snap = sem animação (usado na abertura) */
+    function goTo(z, x, y, snap = false) {
+      targetZoom = clampZoom(z); targetPanX = Math.round(x); targetPanY = Math.round(y);
+      if (snap) { zoom = targetZoom; panX = targetPanX; panY = targetPanY; renderTransform(); return; }
+      startAnimation();
+    }
+
+    function zoomAt(nextZoom, clientX = NAV_W + (window.innerWidth - NAV_W) / 2, clientY = window.innerHeight / 2) {
       const clamped = clampZoom(nextZoom);
       const ratio = clamped / targetZoom;
       targetPanX = clientX - (clientX - targetPanX) * ratio;
@@ -565,91 +628,120 @@
       targetZoom = clamped;
       startAnimation();
     }
+    function setZoom(next) { zoomAt(next); }
 
-    function setZoom(next) {
-      zoomAt(next);
+    /* enquadra um retângulo do mundo nos dois eixos, descontando o painel fixo */
+    function fitRect(r, maxZ = 1, pad = 60, snap = false) {
+      const vw = window.innerWidth - NAV_W, vh = window.innerHeight;
+      const z = clampZoom(Math.min(maxZ, (vw - pad * 2) / r.w, (vh - pad * 2) / r.h));
+      goTo(z, NAV_W + (vw - r.w * z) / 2 - r.x * z, (vh - r.h * z) / 2 - r.y * z, snap);
     }
-
-    function resetCanvas() {
-      targetZoom = 1;
-      targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
-      targetPanY = 0;
-      startAnimation();
+    function fitScreen(snap = false) {
+      if (isFixedMode) return window.scrollTo({ top: 0, behavior: "smooth" });
+      fitRect(worldBounds(), 1, 40, snap);
     }
-
-    function fitScreen(canvasWidth = 1280) {
-      const ratio = Math.min(1, (window.innerWidth - 48) / canvasWidth);
-      targetZoom = Math.max(0.35, ratio);
-      targetPanX = (window.innerWidth - canvasWidth * targetZoom) / 2;
-      targetPanY = 16;
-      startAnimation();
-    }
+    const fitAll = fitScreen;
+    function resetCanvas() { goTo(1, NAV_W + 40, 40); }
 
     function jumpTo(id) {
       const el = document.getElementById(id);
       if (!el) return;
-      targetZoom = 1;
-      targetPanX = Math.max(0, (window.innerWidth - stage.offsetWidth) / 2);
-      targetPanY = Math.min(0, -(el.offsetTop - 28));
-      startAnimation();
+      if (isFixedMode) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const r = rectOf(el), vw = window.innerWidth - NAV_W, vh = window.innerHeight;
+      const z = clampZoom(Math.min(1, (vw - 120) / r.w));
+      // mais alto que a tela: encaixa pela largura e alinha no topo
+      if (r.h * z > vh - 120) return goTo(z, NAV_W + (vw - r.w * z) / 2 - r.x * z, 60 - r.y * z);
+      fitRect(r);
+    }
+    function jumpToGroup(ids) {
+      if (isFixedMode) return jumpTo(ids[0]);
+      let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
+      ids.forEach((i) => {
+        const el = document.getElementById(i); if (!el) return;
+        const r = rectOf(el);
+        x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
+      });
+      fitRect({ x: x0, y: y0 - 60, w: x1 - x0, h: y1 - y0 + 60 });
+    }
+
+    /* Fixo = modo leitura: rolagem nativa a 100%, texto selecionável */
+    function toggleLayoutMode() {
+      isFixedMode = !isFixedMode;
+      document.body.classList.toggle("fixed-mode", isFixedMode);
+      const btn = document.getElementById("modeBtn");
+      if (btn) btn.textContent = isFixedMode ? "Solto" : "Fixo";
+      if (isFixedMode) { document.body.style.backgroundPosition = ""; document.body.style.backgroundSize = ""; }
+      else fitScreen();
+    }
+
+    /* painel de navegação montado a partir de [data-nav] (e data-group="id id" para grupos) */
+    function buildNav() {
+      if (!navEl) return;
+      navEl.textContent = "";
+      const t = document.createElement("div"); t.className = "t"; t.textContent = navEl.dataset.title || "Canvas";
+      const add = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.addEventListener("click", fn); navEl.appendChild(b); };
+      navEl.appendChild(t);
+      add("Visão geral", () => fitScreen());
+      document.querySelectorAll("[data-nav]").forEach((el) => {
+        const group = el.dataset.group;
+        add(el.dataset.nav, group ? () => jumpToGroup(group.split(/\s+/)) : () => jumpTo(el.id));
+      });
     }
 
     window.addEventListener("mousedown", (e) => {
+      if (isFixedMode || protoOpen()) return;
       if (e.button !== 0 && e.button !== 1) return;
       if (e.button === 1) e.preventDefault();
-      if (e.button === 0 && e.target.closest("button, a, input, textarea, select")) return;
-      if (animId) {
-        cancelAnimationFrame(animId);
-        animId = null;
-      }
-      targetPanX = panX;
-      targetPanY = panY;
-      targetZoom = zoom;
+      if (e.button === 0 && e.target.closest("button, a, input, textarea, select, .hot, .canvas-nav, .figma-bar")) return;
+      if (animId) { cancelAnimationFrame(animId); animId = null; }
+      targetPanX = panX; targetPanY = panY; targetZoom = zoom;
       isPanning = true;
       startX = e.clientX - panX;
       startY = e.clientY - panY;
       stage.classList.add("panning");
     });
-
     window.addEventListener("mousemove", (e) => {
       if (!isPanning) return;
       targetPanX = panX = e.clientX - startX;
       targetPanY = panY = e.clientY - startY;
       renderTransform();
     });
-
     function stopPan() {
       if (!isPanning) return;
-      isPanning = false;
-      stage.classList.remove("panning");
+      isPanning = false; stage.classList.remove("panning");
+      panX = targetPanX = Math.round(panX); panY = targetPanY = Math.round(panY); renderTransform();
     }
     window.addEventListener("mouseup", stopPan);
     window.addEventListener("blur", stopPan);
 
     window.addEventListener("wheel", (e) => {
+      if (isFixedMode || protoOpen()) return;
       e.preventDefault();
       const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
       const dx = e.deltaX * mult;
       const dy = e.deltaY * mult;
-
       if (e.ctrlKey || e.metaKey) {
         zoomAt(targetZoom * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
       } else if (e.shiftKey && dx === 0) {
-        targetPanX -= dy;
-        startAnimation();
+        targetPanX -= dy; startAnimation();
       } else {
-        targetPanX -= dx;
-        targetPanY -= dy;
-        startAnimation();
+        targetPanX -= dx; targetPanY -= dy; startAnimation();
       }
     }, { passive: false });
 
-    window.addEventListener("DOMContentLoaded", () => {
-      const ratio = Math.min(1, (window.innerWidth - 48) / 1280);
-      zoom = targetZoom = Math.max(0.35, ratio);
-      panX = targetPanX = (window.innerWidth - 1280 * zoom) / 2;
-      panY = targetPanY = 16;
-      renderTransform();
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && typeof closePrototype === "function") closePrototype();
+      if ((e.metaKey || e.ctrlKey) && e.key === "0") { e.preventDefault(); fitScreen(); }
+      if (e.shiftKey && e.key === "!") fitScreen(); // Shift+1, como no Figma
+    });
+
+    /* ordem: navegação → layout → conexões (drawLinks, se existir) → enquadramento.
+       Roda no load para medir alturas já com fontes carregadas. Não re-enquadra no resize. */
+    window.addEventListener("load", () => {
+      buildNav();
+      layoutWorld();
+      if (typeof drawLinks === "function") drawLinks();
+      fitScreen(true);
     });
   </script>
 </body>
